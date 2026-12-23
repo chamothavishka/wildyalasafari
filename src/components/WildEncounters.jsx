@@ -79,8 +79,8 @@ export default function WildEncounters() {
       // slow push-in on the film as the section passes through the viewport
       gsap.fromTo(
         mediaRef.current.querySelector('.wenc__film'),
-        { scale: 1.12, yPercent: 3 },
-        { scale: 1, yPercent: -3, ease: 'none', scrollTrigger: { trigger: rootRef.current, start: 'top bottom', end: 'bottom top', scrub: 0.8 } },
+        { scale: 1.08, yPercent: 2 },
+        { scale: 1, yPercent: -2, ease: 'none', scrollTrigger: { trigger: rootRef.current, start: 'top bottom', end: 'bottom top', scrub: 0.8 } },
       );
     }, rootRef);
     return () => ctx.revert();
@@ -90,9 +90,25 @@ export default function WildEncounters() {
     <section ref={rootRef} className={`wenc is-${state}`} aria-labelledby="wenc-title" data-reveal="scale">
       <div className="wenc__media" ref={mediaRef}>
         <div className="wenc__film">
-          <img className="wenc__poster" src={MEDIA.elephantPoster} alt="A herd of Asian elephants grazing beside a lagoon in Yala National Park" width="1600" height="900" decoding="async" />
+          <img
+            className="wenc__poster"
+            src={MEDIA.elephantPoster}
+            alt="A herd of Asian elephants grazing beside a lagoon in Yala National Park"
+            width="1600"
+            height="900"
+            decoding="async"
+          />
           {reduced ? null : (
-            <video ref={videoRef} className="wenc__video" muted playsInline preload="none" poster={MEDIA.elephantPoster} aria-hidden="true" tabIndex={-1}>
+            <video
+              ref={videoRef}
+              className="wenc__video"
+              muted
+              playsInline
+              preload="none"
+              poster={MEDIA.elephantPoster}
+              aria-hidden="true"
+              tabIndex={-1}
+            >
               {MEDIA.elephantVideo.map((s) => (
                 <source key={s.src} src={s.src} type={s.type} />
               ))}
@@ -127,7 +143,7 @@ export default function WildEncounters() {
           {HIGHLIGHTS.map((h, i) => (
             <li key={h.title} data-reveal="up" data-delay={0.07 * i}>
               <span className="wenc__icon" aria-hidden="true">
-                <Icon name={h.icon} size={20} strokeWidth={1.5} />
+                <Icon name={h.icon} size={16} strokeWidth={1.6} />
               </span>
               <div>
                 <span className="wenc__num">{String(i + 1).padStart(2, '0')}</span>

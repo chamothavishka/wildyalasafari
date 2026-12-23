@@ -7,7 +7,10 @@ flagLowPower();
 import Navbar from './components/Navbar.jsx';
 import Hero from './components/Hero.jsx';
 import About from './components/About.jsx';
+import SignatureCollection from './components/SignatureCollection.jsx';
+import Wildlife from './components/Wildlife.jsx';
 import SafariPackages from './components/SafariPackages.jsx';
+import YalaMap from './components/YalaMap.jsx';
 import Gallery from './components/Gallery.jsx';
 import Reviews from './components/Reviews.jsx';
 import Contact from './components/Contact.jsx';
@@ -70,7 +73,12 @@ function HomeApp() {
       <main id="main">
         <Hero />
         <About />
+        <SignatureCollection />
+        <section className="section wildlife-section" aria-label="Wildlife of Yala">
+          <Wildlife />
+        </section>
         <SafariPackages onBookTransition={onBookTransition} />
+        <YalaMap />
         <Gallery />
         <Reviews />
         <Contact />

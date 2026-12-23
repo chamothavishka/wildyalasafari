@@ -1,29 +1,32 @@
 /**
- * Carries the selected package from the Safari Packages section to the
- * separate Booking page. Stored in sessionStorage and mirrored in the URL
- * (so the selection also survives a refresh or a copied link).
+ * Carries the selected safari package from the Safari Packages section to the
+ * inquiry-based Booking page. Stored in sessionStorage and mirrored in the URL
+ * (so the selection survives refreshes or copied links).
  */
-import { calculatePrice } from './pricing.js';
+import { calculatePrice, MAX_GROUP } from './pricing.js';
 import { getCurrency } from './currency.js';
 
-const KEY = 'wys.booking.v1';
+const KEY = 'wys.booking.v3';
 
 export const DEFAULT_SELECTION = {
   safariId: 'morning',
   jeepId: 'hilux',
-  adults: 1,
+  adults: 2,
   children: 0,
   infants: 0,
   currency: 'LKR',
-  billingCurrency: 'USD',
 };
 
 function sanitise(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const s = { ...DEFAULT_SELECTION, ...raw };
+  const rawAdults = raw.adults !== undefined ? Number(raw.adults) : raw.guests !== undefined ? Number(raw.guests) : DEFAULT_SELECTION.adults;
+  const adults = Math.min(MAX_GROUP, Math.max(1, Math.floor(rawAdults) || 1));
+  const children = Math.min(MAX_GROUP - adults, Math.max(0, Math.floor(Number(raw.children) || 0)));
+  const infants = Math.min(20, Math.max(0, Math.floor(Number(raw.infants) || 0)));
+
   try {
-    // Recalculate rather than trusting stored totals.
-    const price = calculatePrice(s);
+    const price = calculatePrice({ safariId: s.safariId, jeepId: s.jeepId, adults, children, infants });
     return {
       safariId: price.safariId,
       jeepId: price.jeepId,
@@ -31,7 +34,6 @@ function sanitise(raw) {
       children: price.children,
       infants: price.infants,
       currency: getCurrency(s.currency).code,
-      billingCurrency: s.billingCurrency === 'LKR' ? 'LKR' : 'USD',
     };
   } catch {
     return null;
@@ -39,14 +41,19 @@ function sanitise(raw) {
 }
 
 export function encodeSelection(sel) {
-  const s = sanitise(sel);
-  return [s.safariId, s.jeepId, s.adults, s.children, s.infants, s.currency, s.billingCurrency].join('.');
+  const s = sanitise(sel) || { ...DEFAULT_SELECTION };
+  return [s.safariId, s.jeepId, s.adults, s.children, s.infants, s.currency].join('.');
 }
 
 function decodeSelection(str) {
   if (!str) return null;
-  const [safariId, jeepId, adults, children, infants, currency, billingCurrency] = str.split('.');
-  return sanitise({ safariId, jeepId, adults: +adults, children: +children, infants: +infants, currency, billingCurrency });
+  const parts = str.split('.');
+  if (parts.length === 4) {
+    const [safariId, jeepId, guests, currency] = parts;
+    return sanitise({ safariId, jeepId, adults: +guests, children: 0, infants: 0, currency });
+  }
+  const [safariId, jeepId, adults, children, infants, currency] = parts;
+  return sanitise({ safariId, jeepId, adults: +adults, children: +children, infants: +infants, currency });
 }
 
 export function saveSelection(sel) {

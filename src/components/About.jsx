@@ -2,7 +2,6 @@ import { ABOUT, STATS } from '../data/content.js';
 import { SectionTag, Heading } from './ui.jsx';
 import Icon from './Icon.jsx';
 import GuideGreeting from './GuideGreeting.jsx';
-import Wildlife from './Wildlife.jsx';
 import CountUp from './CountUp.jsx';
 
 export default function About() {
@@ -58,8 +57,6 @@ export default function About() {
           ))}
         </ul>
       </div>
-
-      <Wildlife />
     </section>
   );
 }

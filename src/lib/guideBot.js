@@ -11,7 +11,7 @@
  *   cards: rich blocks rendered by the chat UI — 'packages' | 'quote' | 'steps' | 'facts' | 'timeline' | 'contact'
  */
 import { PACKAGES, PACKAGE_MAP, CONTACT, WILDLIFE, ABOUT, STATS, BRAND, whatsappLink, mailtoLink, socialLinks } from '../data/content.js';
-import { SAFARI_PRICING, MAX_PER_JEEP, MAX_GROUP, JEEPS, calculatePrice, startingPrice } from './pricing.js';
+import { SAFARI_PRICING, MAX_PER_JEEP, MAX_GROUP, JEEPS, PRICING_NOTE, calculatePrice, startingPrice } from './pricing.js';
 import { formatLKR, formatMoney } from './currency.js';
 import { bookingUrl } from './bookingState.js';
 import {
@@ -31,7 +31,7 @@ export const WELCOME_TILES = [
   { icon: 'calendar', label: 'How to book', sub: 'Simple, in minutes', query: 'How do I book a safari?' },
 ];
 
-export const SUGGESTIONS = ['How many packages do you have?', 'Price for 4 people', 'What’s included?', 'Best time to visit', 'How do I pay?', 'Contact the team'];
+export const SUGGESTIONS = ['How many packages do you have?', 'Price for 7 guests', 'What’s included?', 'Best time to visit', 'How do I book?', 'Contact the team'];
 
 export const initialContext = () => ({ safari: null, jeep: null, adults: null, children: null, infants: null, currency: null, last: null });
 
@@ -134,28 +134,15 @@ function overviewPriceReply(ctx, e) {
   PACKAGES.forEach((p) => {
     Object.keys(JEEPS).forEach((j) => {
       const r = SAFARI_PRICING[p.id][j];
-      rows.push({ label: p.name, sub: jeepName(j), value: formatLKR(r.base), alt: `≈ ${formatMoney(r.base, alt)}` });
+      rows.push({ label: p.name, sub: `${jeepName(j)} (${p.time})`, value: formatLKR(r.jeepPrice), alt: `≈ ${formatMoney(r.jeepPrice, alt)}` });
     });
   });
-  const m = SAFARI_PRICING.morning.hilux;
-  const f = SAFARI_PRICING.fullday.hilux;
-  return plain('Here is how our pricing works. The jeep price covers the jeep and the first adult; extra guests add a small amount each. Children aged 1–5 are always free.', {
+  return plain(`Here is our safari jeep pricing. ${PRICING_NOTE} Each jeep seats up to ${MAX_PER_JEEP} guests — groups of 7–12 require 2 jeeps, 13–18 require 3 jeeps, and so on.`, {
     cards: [
-      { kind: 'quote', title: 'Price per jeep (includes first adult)', rows, lines: null, total: null, note: null },
-      {
-        kind: 'facts',
-        title: 'Extra guests',
-        items: [
-          { k: 'Each extra adult · Morning / Evening', v: formatLKR(m.extraAdult) },
-          { k: 'Each child 6–11 · Morning / Evening', v: formatLKR(m.extraChild) },
-          { k: 'Each extra adult · Full Day', v: formatLKR(f.extraAdult) },
-          { k: 'Each child 6–11 · Full Day', v: formatLKR(f.extraChild) },
-          { k: 'Children 1–5', v: 'Free' },
-        ],
-      },
+      { kind: 'quote', title: 'Price per 6-seat jeep', rows, lines: null, total: null, note: PRICING_NOTE },
     ],
     actions: [link('Open the price builder', '#packages')],
-    followUps: ['Price for 2 adults and 2 children', 'Price for a family of 5', 'Hilux or Land Cruiser?'],
+    followUps: ['Price for 7 guests in a Toyota Hilux', 'Price for 4 people in a Land Cruiser', 'How do I book?'],
     topic: 'prices',
   });
 }
@@ -169,27 +156,25 @@ function quoteReply(e, ctx) {
 
   if (!party) {
     if (!e.safari && !e.jeep) return overviewPriceReply(ctx, e);
-    // a safari / jeep was named but no group size: show the single-adult price plus the extras
     const rows = [];
     safaris.forEach((s) =>
       jeeps.forEach((j) => {
         const r = SAFARI_PRICING[s][j];
-        rows.push({ label: PACKAGE_MAP[s].name, sub: `${jeepName(j)} · 1 jeep, 1 adult`, value: formatLKR(r.base), alt: `≈ ${formatMoney(r.base, alt)}` });
+        rows.push({ label: PACKAGE_MAP[s].name, sub: `${jeepName(j)} · up to ${MAX_PER_JEEP} guests`, value: formatLKR(r.jeepPrice), alt: `≈ ${formatMoney(r.jeepPrice, alt)}` });
       }),
     );
-    const r0 = SAFARI_PRICING[safaris[0]][jeeps[0]];
-    return plain(`${safaris.length === 1 ? PACKAGE_MAP[safaris[0]].name : 'These safaris'} start with the jeep and the first adult. Each extra adult adds ${formatLKR(r0.extraAdult)} and each child aged 6–11 adds ${formatLKR(r0.extraChild)}; children 1–5 are free. Tell me your group size and I’ll work out the exact total.`, {
-      cards: [{ kind: 'quote', title: 'Starting prices', rows, lines: null, total: null, note: null }],
-      followUps: ['2 adults and 1 child', '4 adults', 'A family of 6'],
+    return plain(`${safaris.length === 1 ? PACKAGE_MAP[safaris[0]].name : 'Our safaris'} are priced per private 6-seat jeep. ${PRICING_NOTE} Tell me your group size and I’ll calculate the exact number of jeeps and estimated price.`, {
+      cards: [{ kind: 'quote', title: 'Jeep pricing (up to 6 guests)', rows, lines: null, total: null, note: PRICING_NOTE }],
+      followUps: ['4 guests', '7 guests', '10 guests'],
       ctxPatch: { safari: safaris.length === 1 ? safaris[0] : ctx.safari, jeep: jeeps.length === 1 ? jeeps[0] : ctx.jeep, last: 'quote' },
       topic: 'quote',
     });
   }
 
-  const total = party.adults + party.children + party.infants;
-  if (total > MAX_GROUP) {
-    return plain(`For groups larger than ${MAX_GROUP} guests we arrange everything personally. Please message our team with your dates and group size.`, {
-      actions: [link('Chat on WhatsApp', whatsappLink(`Hello Wild Yala Safari! We are a group of ${total}.`), true), link('Email us', mailtoLink('Group safari enquiry'))],
+  const seated = party.adults + party.children;
+  if (seated > MAX_GROUP) {
+    return plain(`For groups larger than ${MAX_GROUP} seated guests we arrange a tailored fleet personally. Please message our team with your dates and group size.`, {
+      actions: [link('Chat on WhatsApp', whatsappLink(`Hello Wild Yala Safari! We are a group of ${seated} seated guests.`), true), link('Email us', mailtoLink('Group safari enquiry'))],
       topic: 'contact',
     });
   }
@@ -207,30 +192,28 @@ function quoteReply(e, ctx) {
   const one = rows.length === 1 ? single : null;
   const lines = one
     ? [
-        { label: `${one.jeeps} × ${jeepName(one.jeepId)} (includes first adult)`, value: formatLKR(one.baseCost) },
-        one.extraAdults ? { label: `${one.extraAdults} extra ${one.extraAdults === 1 ? 'adult' : 'adults'} × ${formatLKR(one.rates.extraAdult)}`, value: formatLKR(one.extraAdultCost) } : null,
-        one.children ? { label: `${one.children} ${one.children === 1 ? 'child' : 'children'} (6–11) × ${formatLKR(one.rates.extraChild)}`, value: formatLKR(one.childCost) } : null,
-        one.infants ? { label: `${one.infants} ${one.infants === 1 ? 'child' : 'children'} (1–5)`, value: 'Free' } : null,
+        ...one.jeepBreakdown.map((b) => ({ label: b.label, value: formatLKR(b.priceLKR) })),
+        one.infants ? { label: `${one.infants} × Child (Age 1–5)`, value: 'Free (not counted for seats)' } : null,
       ].filter(Boolean)
     : null;
 
   const note = [
-    one && one.jeeps > 1 ? `${total} guests need ${one.jeeps} jeeps (up to ${MAX_PER_JEEP} per jeep).` : null,
-    e.partyAssumed && party.adults > 1 ? 'I counted everyone as an adult — tell me if some are children aged 6–11 and I’ll adjust.' : null,
-    'Park entry tickets, water, face masks and binoculars are included.',
+    one && one.jeeps > 1 ? `${seated} seated guests require ${one.jeeps} jeeps (${MAX_PER_JEEP} seats per jeep).` : `Up to ${MAX_PER_JEEP} seated guests fit in 1 jeep.`,
+    party.infants ? 'Children aged 1–5 travel free and do not count toward jeep seats.' : null,
+    PRICING_NOTE,
   ]
     .filter(Boolean)
     .join(' ');
 
   const actions = [];
-  if (one) actions.push(link('Book this safari', bookingUrl({ safariId: one.safariId, jeepId: one.jeepId, adults: party.adults, children: party.children, infants: party.infants, currency: 'LKR', billingCurrency: 'USD' })));
+  if (one) actions.push(link('Send safari inquiry', bookingUrl({ safariId: one.safariId, jeepId: one.jeepId, adults: party.adults, children: party.children, infants: party.infants, currency: 'LKR' })));
   actions.push(link('Open the price builder', '#packages'));
 
-  return plain(`Here’s your price for ${partyText(party)}${safaris.length === 1 ? ` on the ${PACKAGE_MAP[safaris[0]].name}` : ''}:`, {
+  return plain(`Here’s the estimated jeep price for ${partyText(party)}${safaris.length === 1 ? ` on the ${PACKAGE_MAP[safaris[0]].name}` : ''}:`, {
     cards: [
       {
         kind: 'quote',
-        title: one ? `${PACKAGE_MAP[one.safariId].name} · ${jeepName(one.jeepId)}` : 'Your group',
+        title: one ? `${PACKAGE_MAP[one.safariId].name} · ${jeepName(one.jeepId)}` : partyText(party),
         subtitle: partyText(party),
         rows: one ? null : rows,
         lines,
@@ -239,7 +222,7 @@ function quoteReply(e, ctx) {
       },
     ],
     actions,
-    followUps: one ? [`Same with the ${one.jeepId === 'hilux' ? 'Land Cruiser' : 'Toyota Hilux'}`, `Same for the ${one.safariId === 'morning' ? 'evening' : 'morning'} safari`, 'How do I pay?'] : ['Which jeep should I choose?', 'How do I book?', 'What’s included?'],
+    followUps: one ? [`Same with the ${one.jeepId === 'hilux' ? 'Toyota Land Cruiser' : 'Toyota Hilux'}`, `Same for the ${one.safariId === 'morning' ? 'evening' : 'morning'} safari`, 'How do I book?'] : ['Which jeep should I choose?', 'How do I book?', 'What’s included?'],
     ctxPatch: { ...party, safari: safaris.length === 1 ? safaris[0] : ctx.safari, jeep: jeeps.length === 1 ? jeeps[0] : ctx.jeep, currency: e.currency || ctx.currency, last: 'quote' },
     topic: 'quote',
   });
@@ -268,9 +251,9 @@ function jeepReply() {
 }
 
 function groupReply() {
-  return plain(`Here is how groups work:\n• Each jeep carries up to ${MAX_PER_JEEP} guests.\n• Bigger groups automatically get extra jeeps at the same rate (up to ${MAX_GROUP} guests online).\n• Children aged 1–5 travel free but still take a seat.\n• Children aged 6–11 pay the child rate; everyone else is counted as an adult.\n• For more than ${MAX_GROUP} guests, please contact us and we’ll arrange it personally.`, {
+  return plain(`Here is how group seating works:\n• Both the Toyota Hilux and Toyota Land Cruiser have ${MAX_PER_JEEP} seats for Adults and Children aged 6–11.\n• Children aged 1–5 are FREE and do not count toward jeep seats.\n• 1–6 seated guests: 1 jeep · 7–12 seated guests: 2 jeeps · 13–18 seated guests: 3 jeeps.\n• ${PRICING_NOTE}`, {
     actions: [link('Open the price builder', '#packages')],
-    followUps: ['Price for a family of 8', 'Price for 2 adults and 2 children', 'Contact the team'],
+    followUps: ['Price for 7 adults', 'Price for 4 adults and 2 children', 'Contact the team'],
     topic: 'group',
   });
 }
@@ -284,13 +267,11 @@ function includedReply(e) {
     });
   }
   const base = PACKAGES[0].inclusions;
-  const full = PACKAGE_MAP.fullday;
-  const extra = full.inclusions.filter((i) => !base.includes(i));
-  return plain(`Every safari includes ${base.join(', ').toLowerCase()}, plus hotel pick-up and drop-off with an experienced local guide.\n\nThe Full Day Safari adds ${extra.join(', ').toLowerCase()} — a picnic breakfast in the park and a lunch break.`, {
+  return plain(`Every safari includes ${base.join(', ').toLowerCase()}, plus hotel pick-up and drop-off with an experienced local guide — and our Full-Day Safari also includes lunch. ${PRICING_NOTE}`, {
     cards: [
       {
         kind: 'facts',
-        title: 'What’s included',
+        title: 'Jeep amenities',
         items: PACKAGES.map((p) => ({ k: p.name, v: p.inclusions.join(' · ') })),
       },
     ],
@@ -324,9 +305,9 @@ function itineraryReply(e) {
 }
 
 function recommendReply() {
-  return plain('A quick guide to choosing:\n• Morning Safari — the park at sunrise, cool and peaceful, when wildlife is at its most active. A classic for leopards.\n• Evening Safari — golden-hour light, ideal for photography and sunset landscapes.\n• Full Day Safari — the whole day, more of the park and more chances for remarkable sightings, with breakfast and lunch included.\n\nSightings are never guaranteed, but more time in the park improves your odds.', {
+  return plain(`A quick guide to choosing:\n• Morning Safari (5:30 AM – 10:30 AM) — sunrise wildlife activity, classic for leopards.\n• Evening Safari (1:00 PM – 6:00 PM) — golden-hour light, ideal for photography and elephants.\n• Full-Day Safari (5:30 AM – 5:30 PM) — a full day covering more of the park.\n\n${PRICING_NOTE}`, {
     cards: [packagesCard('USD')],
-    followUps: ['Price for 2 adults', 'Show the full day itinerary', 'How do I book?'],
+    followUps: ['Price for 4 people', 'Price for 7 guests', 'How do I book?'],
     topic: 'recommend',
   });
 }
@@ -334,20 +315,20 @@ function recommendReply() {
 /* ------------------------------------------------------------------ booking, payment, contact */
 
 function bookReply() {
-  return plain('Booking takes a few minutes:', {
+  return plain('Requesting a safari takes just a minute — it’s inquiry-based with no online payment required:', {
     cards: [
       {
         kind: 'steps',
         items: [
-          { n: 1, title: 'Choose your safari & jeep', text: 'In Safari Packages, pick Morning, Evening or Full Day and a jeep.' },
-          { n: 2, title: 'Set your group', text: 'Add adults and children to see your instant price.' },
-          { n: 3, title: 'Enter your details', text: 'On the booking page add your name, email, safari date and pickup location.' },
-          { n: 4, title: 'Pay securely', text: 'Pay by card in USD or LKR, or enquire first. Our team then confirms with you on WhatsApp or email.' },
+          { n: 1, title: 'Choose your safari & jeep', text: 'In Safari Packages, pick Morning, Evening or Full-Day and Toyota Hilux or Toyota Land Cruiser.' },
+          { n: 2, title: 'Set your guests', text: 'Select the number of guests to automatically calculate required jeeps and estimated jeep price.' },
+          { n: 3, title: 'Submit your inquiry', text: 'Add your preferred date, pickup location, and contact details on the inquiry page.' },
+          { n: 4, title: 'Personal confirmation', text: 'Our Yala team confirms availability directly with you via WhatsApp or email.' },
         ],
       },
     ],
-    actions: [link('Choose a safari', '#packages'), link('Open the booking page', './booking.html')],
-    followUps: ['What details do you need?', 'How do I pay?', 'Price for 4 people'],
+    actions: [link('Choose a safari', '#packages'), link('Open the inquiry page', './booking.html')],
+    followUps: ['What details do you need?', 'Price for 7 guests', 'Contact the team'],
     topic: 'booking',
   });
 }
@@ -367,8 +348,8 @@ function paymentReply(q) {
       topic: 'contact',
     });
   }
-  return plain('Payment is simple and secure:\n• Pay by credit or debit card — international payments are welcome.\n• Choose your billing currency: USD or LKR.\n• Checkout is SSL-secured and encrypted.\n• Full payment is required to confirm your safari, and our team contacts you on WhatsApp or email to confirm and share any payment details.\n\nIf you have any problem with payment, tap “Enquiry Now” on the booking page or message us.', {
-    actions: [link('Open the booking page', './booking.html'), link('Ask on WhatsApp', whatsappLink('Hello Wild Yala Safari! I have a question about payment.'), true)],
+  return plain(`We operate an inquiry-only booking system — you are never asked to pay online.\n• Select your safari, jeep category, and number of guests to see your estimated jeep price.\n• Submit your inquiry on the booking page or message us via WhatsApp / email.\n• ${PRICING_NOTE}\n• Our Yala team will confirm availability and final arrangements directly with you.`, {
+    actions: [link('Open the inquiry page', './booking.html'), link('Ask on WhatsApp', whatsappLink('Hello Wild Yala Safari! I have a question about booking.'), true)],
     followUps: ['How do I book?', 'Price for 4 people', 'Contact the team'],
     topic: 'payment',
   });
@@ -533,9 +514,9 @@ export function answer(input, ctx = initialContext()) {
   // --- the company in numbers
   if (test(q, /(safaris|tours|guests|trips) (have you|did you|you have) (done|completed|run|hosted)|safaris done|happy guests|years of experience|how long have you|how experienced|how old is/)) return finish(statsReply());
 
-  // --- park tickets are included (not a separate price)
-  if (test(q, /(park|entry|entrance|ticket|tickets|permit).*(price|cost|fee|how much|extra|separate|pay)|(price|cost|fee|how much).*(park|entry|entrance|ticket)/)) {
-    return finish(plain('Park entry tickets are already included in every safari price — there’s nothing extra to pay at the gate. Your price also covers the 4x4 jeep, your guide, water, face masks and binoculars.', { followUps: ['What’s included?', 'Price for 4 people'], topic: 'included' }));
+  // --- park tickets are NOT included in jeep-only pricing
+  if (test(q, /(park|entry|entrance|ticket|tickets|permit).*(price|cost|fee|how much|extra|separate|pay|include)|(price|cost|fee|how much).*(park|entry|entrance|ticket)/)) {
+    return finish(plain(`${PRICING_NOTE} Listed Safari Package rates cover your private 4x4 safari jeep only. Park entrance tickets are purchased separately at the Yala entrance gate.`, { followUps: ['What’s included?', 'Price for 4 people'], topic: 'included' }));
   }
 
   // --- counts
@@ -555,12 +536,12 @@ export function answer(input, ctx = initialContext()) {
   // --- follow-ups on a quote ("same with the Land Cruiser", "and for the evening?", "4 adults")
   if (ctx.last === 'quote' && (e.safari || e.jeep || e.party) && q.length < 70 && test(q, /\b(same|again|also|and|what about|how about|instead|with|for the|on the|for|in the)\b|^\d/)) return finish(quoteReply(e, ctx));
 
-  // --- "book this" right after a quote: hand over a ready-made booking link
+  // --- "book this" right after a quote: hand over a ready-made inquiry link
   if (ctx.last === 'quote' && ctx.safari && ctx.jeep && ctx.adults !== null && test(q, /\bbook\b/) && test(q, /\b(this|it|that|now|one)\b/)) {
-    const sel = { safariId: ctx.safari, jeepId: ctx.jeep, adults: ctx.adults, children: ctx.children || 0, infants: ctx.infants || 0, currency: 'LKR', billingCurrency: 'USD' };
-    return finish(plain('Wonderful choice! This opens the booking page with your safari, jeep and group already filled in — you just add your details and date.', {
-      actions: [link('Book this safari', bookingUrl(sel))],
-      followUps: ['How do I pay?', 'What details do you need?'],
+    const sel = { safariId: ctx.safari, jeepId: ctx.jeep, adults: ctx.adults || 1, children: ctx.children || 0, infants: ctx.infants || 0, currency: 'LKR' };
+    return finish(plain('Wonderful choice! This opens our inquiry page with your safari, jeep and guest details already filled in — just add your preferred date and contact details.', {
+      actions: [link('Send safari inquiry', bookingUrl(sel))],
+      followUps: ['What details do you need?', 'Contact the team'],
       topic: 'booking',
     }));
   }

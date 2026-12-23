@@ -1,383 +1,436 @@
-import { useEffect, useRef, useState } from 'react';
-import { HERO_CHAPTERS, BRAND } from '../data/content.js';
-import { FrameSequence, pickFrameSet } from '../lib/frameSequence.js';
-import { gsap, ScrollTrigger, scrollToSection } from '../lib/gsap.js';
-import { prefersReducedMotion, isMobileViewport, removeBootScreen, setBootProgress, isLowPower } from '../lib/env.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BRAND, HERO_SLIDES } from '../data/content.js';
+import { scrollToSection } from '../lib/gsap.js';
+import { prefersReducedMotion, removeBootScreen, setBootProgress } from '../lib/env.js';
 import Icon from './Icon.jsx';
 
-const lerp = (a, b, t) => a + (b - a) * t;
-const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const SLIDE_DURATION_MS = 6500;
+const CROSSFADE_MS = 1550;
+const TOTAL = HERO_SLIDES.length;
 
-/** Floating light motes drifting through the scene. */
-function startDust(canvas, count) {
-  const ctx = canvas.getContext('2d');
-  let w = 0;
-  let h = 0;
-  let raf = 0;
-  let running = false;
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-  const motes = Array.from({ length: count }, () => ({
-    x: Math.random(),
-    y: Math.random(),
-    r: 0.6 + Math.random() * 1.9,
-    s: 0.00015 + Math.random() * 0.0005,
-    drift: (Math.random() - 0.5) * 0.0003,
-    a: 0.15 + Math.random() * 0.55,
-    tw: Math.random() * Math.PI * 2,
-  }));
-  const resize = () => {
-    w = canvas.clientWidth;
-    h = canvas.clientHeight;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  };
-  const tick = (time) => {
-    ctx.clearRect(0, 0, w, h);
-    motes.forEach((m) => {
-      m.y -= m.s;
-      m.x += m.drift + Math.sin(time * 0.0004 + m.tw) * 0.00012;
-      if (m.y < -0.05) {
-        m.y = 1.05;
-        m.x = Math.random();
-      }
-      const alpha = m.a * (0.6 + 0.4 * Math.sin(time * 0.002 + m.tw));
-      ctx.beginPath();
-      ctx.fillStyle = `rgba(255, 196, 120, ${alpha})`;
-      ctx.shadowColor = 'rgba(255, 170, 80, 0.8)';
-      ctx.shadowBlur = m.r * 4;
-      ctx.arc(m.x * w, m.y * h, m.r, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    raf = requestAnimationFrame(tick);
-  };
-  resize();
-  window.addEventListener('resize', resize);
-  return {
-    play() {
-      if (!running) {
-        running = true;
-        raf = requestAnimationFrame(tick);
-      }
-    },
-    pause() {
-      running = false;
-      cancelAnimationFrame(raf);
-    },
-    destroy() {
-      this.pause();
-      window.removeEventListener('resize', resize);
-    },
-  };
-}
-
+/**
+ * Full-bleed luxury wildlife photography hero carousel.
+ * Slide 01 showcases the iconic "WILD YALA SAFARI" editorial brand entrance;
+ * Slides 02–11 highlight Yala's wildlife with seamless stacked crossfades + Ken Burns motion,
+ * synchronized cursor hover-pause over the image, manual arrows/indicators, and swipe/keyboard support.
+ */
 export default function Hero() {
   const sectionRef = useRef(null);
-  const frameRef = useRef(null);
-  const canvasRef = useRef(null);
-  const dustRef = useRef(null);
-  const chaptersRef = useRef([]);
-  const [activeChapter, setActiveChapter] = useState(0);
+  const firstImgRef = useRef(null);
+  const touchStartRef = useRef(null);
+  const pruneTimerRef = useRef(null);
+  const seqRef = useRef(0);
+  const activeRef = useRef(0);
+  const pendingTargetRef = useRef(null);
+  const decodedCacheRef = useRef(new Map());
+  const remainingRef = useRef(SLIDE_DURATION_MS);
+  const startedAtRef = useRef(0);
+  const lastCycleRef = useRef(-1);
+
+  const [slideState, setSlideState] = useState({
+    active: 0,
+    cycle: 0,
+    stack: [{ idx: 0, key: 0, initial: true }],
+  });
   const [ready, setReady] = useState(false);
+  const [inView, setInView] = useState(true);
+  const [tabVisible, setTabVisible] = useState(true);
+  const [hoverPaused, setHoverPaused] = useState(false);
+  const [touchPaused, setTouchPaused] = useState(false);
 
-  useEffect(() => {
-    const reduced = prefersReducedMotion();
-    const mobile = isMobileViewport();
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d', { alpha: false });
-    const seq = new FrameSequence(pickFrameSet(), { concurrency: mobile ? 4 : 6 });
-    const last = seq.count - 1;
+  const { active, cycle, stack } = slideState;
+  const reduced = prefersReducedMotion();
+  const autoPaused = reduced || !inView || !tabVisible || hoverPaused || touchPaused;
+  const visualPaused = autoPaused || !ready;
 
-    const view = { w: 0, h: 0 };
-    const state = {
-      target: 0, // scroll progress 0..1
-      current: 0, // smoothed frame position
-      mouseX: 0,
-      mouseY: 0,
-      mx: 0,
-      my: 0,
-      pan: 0,
-      panTarget: 0,
-      idle: true,
-      idleStart: performance.now(),
-      visible: true,
-    };
-
-    const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 1.75);
-    const resize = () => {
-      view.w = canvas.clientWidth;
-      view.h = canvas.clientHeight;
-      canvas.width = Math.round(view.w * dpr);
-      canvas.height = Math.round(view.h * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.imageSmoothingQuality = 'high';
-      render(true);
-    };
-
-    let raf = 0;
-    let lastIdleFrame = -1;
-    const IDLE_LOOP = Math.min(10, last); // frames used for the "alive" idle loop
-
-    function render(force = false) {
-      const p = state.target;
-      // Idle "breathing" loop while resting at the very top.
-      let framePos;
-      const now = performance.now();
-      if (!reduced && p < 0.004) {
-        const period = 3600;
-        const tt = ((now - state.idleStart) % period) / period; // 0..1
-        // forward walk then soft dissolve back to the start
-        framePos = tt < 0.82 ? (tt / 0.82) * IDLE_LOOP : IDLE_LOOP * (1 - (tt - 0.82) / 0.18);
-        state.current = lerp(state.current, framePos, 0.25);
-      } else {
-        framePos = p * last;
-        state.current = lerp(state.current, framePos, reduced ? 1 : 0.14);
-      }
-      state.mx = lerp(state.mx, state.mouseX, 0.06);
-      state.my = lerp(state.my, state.mouseY, 0.06);
-      state.pan = lerp(state.pan, state.panTarget, 0.05);
-
-      const breathe = reduced ? 0 : Math.sin(now * 0.0005) * 0.008;
-      const zoom = 1.06 + p * 0.1 + breathe;
-      const settled =
-        Math.abs(state.current - framePos) < 0.01 &&
-        Math.abs(state.mx - state.mouseX) < 0.001 &&
-        Math.abs(state.pan - state.panTarget) < 0.5;
-
-      ctx.fillStyle = '#0c0906';
-      ctx.fillRect(0, 0, view.w, view.h);
-      seq.draw(ctx, state.current, {
-        w: view.w,
-        h: view.h,
-        zoom,
-        panX: state.pan * view.w - state.mx * 18,
-        panY: -state.my * 12,
-      });
-
-      const keepGoing = state.visible && (!settled || p < 0.004 || force);
-      if (keepGoing && !reduced) {
-        raf = requestAnimationFrame(() => render());
-      } else {
-        raf = 0;
-      }
-      lastIdleFrame = framePos;
-    }
-    const kick = () => {
-      if (!raf && state.visible) raf = requestAnimationFrame(() => render());
-    };
-
-    // Loading + boot screen
-    const offProgress = seq.onProgress((ratio, idx) => {
-      setBootProgress(Math.min(1, seq.loadedCount / Math.min(16, seq.count)));
-      if (idx === 0) kick();
-      if (seq.loadedCount >= Math.min(16, seq.count) && !state.bootDone) {
-        state.bootDone = true;
-        finishBoot();
-      }
-      if (ratio > 0.9) kick();
-    });
-    const bootTimeout = setTimeout(() => {
-      if (!state.bootDone) {
-        state.bootDone = true;
-        finishBoot();
-      }
-    }, 4500);
-
-    function finishBoot() {
-      removeBootScreen();
-      setReady(true);
-      kick();
-      if (!reduced) {
-        gsap.fromTo(frameRef.current, { scale: 1.08 }, { scale: 1, duration: 2.2, ease: 'expo.out' });
-        gsap.fromTo(frameRef.current.querySelector('.hero__fade'), { opacity: 1 }, { opacity: 0, duration: 1.8, ease: 'power2.out' });
-        const intro = chaptersRef.current[0];
-        if (intro) {
-          gsap.fromTo(
-            intro.querySelectorAll('.hero-ch__line'),
-            { yPercent: 120, opacity: 0 },
-            { yPercent: 0, opacity: 1, duration: 1.4, stagger: 0.12, ease: 'expo.out', delay: 0.35 }
-          );
-        }
-        gsap.fromTo('.hero__chrome', { opacity: 0 }, { opacity: 1, duration: 1.2, delay: 1, stagger: 0.1 });
-      }
-    }
-
-    seq.load();
-    resize();
-    window.addEventListener('resize', resize);
-
-    // Mouse parallax (desktop only)
-    const onMove = (e) => {
-      state.mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
-      state.mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
-      kick();
-    };
-    if (!mobile && !reduced) window.addEventListener('pointermove', onMove, { passive: true });
-
-    // Dust motes
-    const dust = !reduced ? startDust(dustRef.current, mobile || isLowPower() ? 22 : 55) : null;
-
-    // Pause everything off-screen
-    const io = new IntersectionObserver(([entry]) => {
-      state.visible = entry.isIntersecting;
-      if (entry.isIntersecting) {
-        kick();
-        dust && dust.play();
-      } else {
-        dust && dust.pause();
-      }
-    });
-    io.observe(sectionRef.current);
-
-    // Scroll-driven story
-    const gctx = gsap.context(() => {
-      const chapters = chaptersRef.current;
-      ScrollTrigger.create({
-        trigger: sectionRef.current,
-        start: 'top top',
-        end: 'bottom bottom',
-        scrub: true,
-        onUpdate: (self) => {
-          state.target = self.progress;
-          const idx = HERO_CHAPTERS.findIndex((c) => self.progress >= c.start && self.progress < c.end);
-          const ch = HERO_CHAPTERS[Math.max(0, idx)];
-          state.panTarget = ch.align === 'left' ? 0.035 : ch.align === 'right' ? -0.035 : 0;
-          setActiveChapter(Math.max(0, idx));
-          kick();
-        },
-      });
-
-      if (reduced) return;
-      // Chapter text in/out, scrubbed against the section scroll.
-      const tl = gsap.timeline({
-        defaults: { ease: 'none' },
-        scrollTrigger: { trigger: sectionRef.current, start: 'top top', end: 'bottom bottom', scrub: 0.6 },
-      });
-      HERO_CHAPTERS.forEach((c, i) => {
-        const el = chapters[i];
-        if (!el) return;
-        const span = c.end - c.start;
-        if (i > 0) {
-          tl.fromTo(el, { autoAlpha: 0, y: 60 }, { autoAlpha: 1, y: 0, duration: span * 0.25 }, c.start + span * 0.05);
-        }
-        if (i < HERO_CHAPTERS.length - 1) {
-          tl.to(el, { autoAlpha: 0, y: -60, duration: span * 0.22 }, c.start + span * 0.72);
-        }
-      });
-      // Cinematic exit: frame recedes into the page as About approaches.
-      tl.to(frameRef.current, { scale: 0.94, borderRadius: 48, duration: 0.08 }, 0.92);
-      tl.to('.hero__scroll', { autoAlpha: 0, duration: 0.03 }, 0.01);
-      tl.set({}, {}, 1);
-    }, sectionRef);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      clearTimeout(bootTimeout);
-      offProgress();
-      seq.abort();
-      io.disconnect();
-      dust && dust.destroy();
-      window.removeEventListener('resize', resize);
-      window.removeEventListener('pointermove', onMove);
-      gctx.revert();
-    };
+  // Resolve boot screen as soon as Slide 01 finishes loading (with a safe fallback timer)
+  const markReady = useCallback(() => {
+    setBootProgress(1);
+    removeBootScreen();
+    setReady(true);
   }, []);
 
-  const jumpToChapter = (i) => {
-    const sec = sectionRef.current;
-    const total = sec.offsetHeight - window.innerHeight;
-    const c = HERO_CHAPTERS[i];
-    const y = sec.offsetTop + total * (c.start + (c.end - c.start) * (i === 0 ? 0 : 0.4));
-    gsap.to(window, { scrollTo: y, duration: prefersReducedMotion() ? 0 : 1.6, ease: 'power2.inOut' });
+  useEffect(() => {
+    setBootProgress(0.35);
+    const img = firstImgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      decodedCacheRef.current.set(0, img);
+      markReady();
+      return undefined;
+    }
+    const fallback = setTimeout(markReady, 1800);
+    return () => clearTimeout(fallback);
+  }, [markReady]);
+
+  // Pre-decode helper: keeps decoded Image references cached so transitions never stutter or flash
+  const preloadSlide = useCallback((idx) => {
+    if (decodedCacheRef.current.has(idx)) return Promise.resolve();
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = HERO_SLIDES[idx].image;
+      const done = () => {
+        decodedCacheRef.current.set(idx, img);
+        resolve();
+      };
+      if (img.decode) img.decode().then(done, done);
+      else {
+        img.onload = done;
+        img.onerror = done;
+      }
+    });
+  }, []);
+
+  // Progressive pre-decoding: always pre-decode immediate next, next+1, and previous slides
+  useEffect(() => {
+    if (!ready) return;
+    preloadSlide((active + 1) % TOTAL);
+    preloadSlide((active + 2) % TOTAL);
+    preloadSlide((active - 1 + TOTAL) % TOTAL);
+  }, [active, ready, preloadSlide]);
+
+  // Pause auto-play when hero scrolls off-screen
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return undefined;
+    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.2 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  // Pause auto-play when browser tab is hidden
+  useEffect(() => {
+    const onVis = () => setTabVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  // Cleanup prune timer on unmount
+  useEffect(() => () => clearTimeout(pruneTimerRef.current), []);
+
+  const commitSlide = useCallback((normalized) => {
+    if (activeRef.current === normalized) return;
+    activeRef.current = normalized;
+    const nextKey = ++seqRef.current;
+
+    setSlideState((curr) => ({
+      active: normalized,
+      cycle: curr.cycle + 1,
+      stack: [...curr.stack.slice(-3), { idx: normalized, key: nextKey, initial: false }],
+    }));
+
+    clearTimeout(pruneTimerRef.current);
+    pruneTimerRef.current = setTimeout(() => {
+      setSlideState((curr) => {
+        if (curr.stack.length <= 1) return curr;
+        return { ...curr, stack: [curr.stack[curr.stack.length - 1]] };
+      });
+    }, CROSSFADE_MS);
+  }, []);
+
+  const goTo = useCallback(
+    (nextIndex) => {
+      const normalized = ((nextIndex % TOTAL) + TOTAL) % TOTAL;
+      if (normalized === activeRef.current) return;
+      pendingTargetRef.current = normalized;
+
+      if (decodedCacheRef.current.has(normalized)) {
+        commitSlide(normalized);
+      } else {
+        preloadSlide(normalized).then(() => {
+          if (pendingTargetRef.current !== normalized) return;
+          requestAnimationFrame(() => commitSlide(normalized));
+        });
+      }
+    },
+    [commitSlide, preloadSlide]
+  );
+
+  const step = useCallback(
+    (delta) => {
+      goTo(activeRef.current + delta);
+    },
+    [goTo]
+  );
+
+  // Automatic slideshow progression — synchronized with progress bar & pauses on cursor hover
+  useEffect(() => {
+    if (!ready) return undefined;
+
+    if (lastCycleRef.current !== cycle) {
+      lastCycleRef.current = cycle;
+      remainingRef.current = SLIDE_DURATION_MS;
+    }
+
+    if (autoPaused) return undefined;
+
+    startedAtRef.current = performance.now();
+    const wait = Math.max(450, remainingRef.current);
+    const timer = setTimeout(() => {
+      remainingRef.current = SLIDE_DURATION_MS;
+      step(1);
+    }, wait);
+
+    return () => {
+      clearTimeout(timer);
+      const elapsed = performance.now() - startedAtRef.current;
+      if (elapsed > 0 && lastCycleRef.current === cycle) {
+        remainingRef.current = Math.max(450, remainingRef.current - elapsed);
+      }
+    };
+  }, [cycle, autoPaused, ready, step]);
+
+  // Keyboard navigation when focused inside the hero
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      step(1);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      step(-1);
+    }
   };
 
-  return (
-    <section id="home" ref={sectionRef} className={`hero ${ready ? 'is-ready' : ''}`} aria-label="Wild Yala Safari — introduction">
-      <div className="hero__sticky">
-        <div className="hero__frame" ref={frameRef}>
-          <canvas ref={canvasRef} className="hero__canvas" role="img" aria-label="A Sri Lankan leopard moving through the forests of Yala National Park" />
-          <div className="hero__grade" aria-hidden="true" />
-          <div className="hero__mist" aria-hidden="true" />
-          <canvas ref={dustRef} className="hero__dust" aria-hidden="true" />
-          <div className="hero__letterbox" aria-hidden="true" />
-          <div className="hero__fade" aria-hidden="true" />
+  // Cursor hover-pause over the hero image (mouse only so touch taps never stick paused)
+  const onPointerEnter = (e) => {
+    if (e.pointerType === 'mouse') setHoverPaused(true);
+  };
 
-          {HERO_CHAPTERS.map((c, i) => (
-            <div key={c.id} ref={(el) => (chaptersRef.current[i] = el)} className={`hero-ch hero-ch--${c.align} ${i === 0 ? 'hero-ch--intro' : ''}`} aria-hidden={activeChapter !== i}>
-              {i === 0 ? (
-                <>
-                  <div className="hero-ch__top">
-                    <p className="hero-ch__eyebrow">
-                      <span className="hero-ch__line">{c.eyebrow}</span>
-                    </p>
-                    <p className="hero-ch__kicker">
-                      <span className="hero-ch__line">
-                        {c.kicker.split('Wild Heart').flatMap((part, k) => (k === 0 ? [part] : [<em key={k}>Wild Heart</em>, part]))}
-                      </span>
+  const onPointerMove = (e) => {
+    if (e.pointerType === 'mouse' && !hoverPaused) setHoverPaused(true);
+  };
+
+  const onPointerLeave = (e) => {
+    if (e.pointerType === 'mouse') setHoverPaused(false);
+  };
+
+  // Horizontal touch swipe (never interferes with vertical scrolling)
+  const onTouchStart = (e) => {
+    if (e.touches.length !== 1) return;
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    setTouchPaused(true);
+  };
+
+  const onTouchEnd = (e) => {
+    setTouchPaused(false);
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      step(dx < 0 ? 1 : -1);
+    }
+  };
+
+  const handleCta = (e, target) => {
+    if (!target) return;
+    e.preventDefault();
+    scrollToSection(target);
+  };
+
+  const currentSlide = HERO_SLIDES[active];
+
+  return (
+    <section
+      id="home"
+      ref={sectionRef}
+      className={`hero ${ready ? 'is-ready' : ''} ${visualPaused ? 'is-paused' : ''}`}
+      aria-roledescription="carousel"
+      aria-label="Wild Yala Safari — Wildlife Photography Showcase"
+      onKeyDown={onKeyDown}
+    >
+      <div
+        className="hero__frame"
+        onPointerEnter={onPointerEnter}
+        onPointerMove={onPointerMove}
+        onPointerLeave={onPointerLeave}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={() => setTouchPaused(false)}
+      >
+        {/* Stacked crossfade photography layers: outgoing slide stays untouched underneath while incoming fades smoothly over it */}
+        <div className="hero__slides" aria-live="off">
+          {stack.map((layer) => {
+            const slide = HERO_SLIDES[layer.idx];
+            const isTop = layer.key === stack[stack.length - 1].key;
+            return (
+              <div
+                key={layer.key}
+                className={`hero__slide ${layer.initial ? 'is-initial' : 'is-entering'}`}
+                style={{ zIndex: layer.key + 1 }}
+                aria-hidden={!isTop}
+              >
+                <img
+                  ref={layer.initial && layer.idx === 0 ? firstImgRef : undefined}
+                  className="hero__img"
+                  src={slide.image}
+                  alt={`${slide.wildlife} — ${slide.title} in Yala National Park`}
+                  width="2048"
+                  height="1365"
+                  loading="eager"
+                  decoding={layer.initial ? 'sync' : 'async'}
+                  fetchPriority={layer.initial ? 'high' : 'auto'}
+                  onLoad={
+                    layer.initial && layer.idx === 0
+                      ? (e) => {
+                          decodedCacheRef.current.set(0, e.currentTarget);
+                          markReady();
+                        }
+                      : undefined
+                  }
+                  onError={layer.initial && layer.idx === 0 ? markReady : undefined}
+                  style={{
+                    '--pos-desktop': slide.pos,
+                    '--pos-mobile': slide.mobilePos || slide.pos,
+                  }}
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        {/* GPU-composited directional scrim layers (crossfade via opacity — zero gradient snapping) */}
+        <div className={`hero__scrim hero__scrim--center ${currentSlide.align === 'center' ? 'is-on' : ''}`} aria-hidden="true" />
+        <div className={`hero__scrim hero__scrim--left ${currentSlide.align === 'left' ? 'is-on' : ''}`} aria-hidden="true" />
+        <div className={`hero__scrim hero__scrim--right ${currentSlide.align === 'right' ? 'is-on' : ''}`} aria-hidden="true" />
+        <div className="hero__top-shade" aria-hidden="true" />
+
+        {/* Editorial copy stage */}
+        <div className="hero__stage">
+          {HERO_SLIDES.map((slide, idx) => {
+            const isActive = idx === active;
+            const HeadingTag = idx === 0 ? 'h1' : 'h2';
+
+            if (slide.isBrandIntro) {
+              return (
+                <div
+                  key={slide.id}
+                  className={`hero__intro ${isActive ? 'is-active' : ''}`}
+                  aria-hidden={!isActive}
+                >
+                  <div className="hero__intro-top">
+                    <p className="hero__intro-eyebrow">{slide.wildlife}</p>
+                    <p className="hero__intro-kicker">
+                      {slide.kicker.split('Wild Heart').flatMap((part, k) =>
+                        k === 0 ? [part] : [<em key={k}>Wild Heart</em>, part]
+                      )}
                     </p>
                   </div>
-                  <h1 className="hero-ch__brand">
-                    <span className="hero-ch__mask">
-                      <span className="hero-ch__line hero-ch__brand-accent">Wild Yala Safari</span>
-                    </span>
-                  </h1>
-                  <div className="hero-ch__bottom">
-                    <p className="hero-ch__body">
-                      <span className="hero-ch__line">{c.body}</span>
-                    </p>
-                    <div className="hero-ch__actions">
-                      <span className="hero-ch__line">
-                        <a className="btn btn--primary" href="#packages" onClick={(e) => { e.preventDefault(); scrollToSection('packages'); }}>
-                          <span className="btn__label">Explore Safari Packages</span>
-                          <Icon name="arrowRight" size={18} className="btn__icon" />
-                        </a>
-                        <a className="btn btn--ghost" href="#about" onClick={(e) => { e.preventDefault(); scrollToSection('about'); }}>
-                          <span className="btn__label">Discover Yala</span>
-                        </a>
-                      </span>
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="hero-ch__eyebrow">{c.eyebrow}</p>
-                  <h2 className="hero-ch__title">
-                    {c.title} <em>{c.accent}</em>
-                  </h2>
-                  <p className="hero-ch__body">{c.body}</p>
-                  {c.cta ? (
-                    <div className="hero-ch__actions">
-                      <a className="btn btn--primary" href="#packages" onClick={(e) => { e.preventDefault(); scrollToSection('packages'); }}>
-                        <span className="btn__label">Choose Your Safari</span>
+
+                  <HeadingTag className="hero__brand-title">
+                    <span>{slide.title}</span>
+                  </HeadingTag>
+
+                  <div className="hero__intro-bottom">
+                    <p className="hero__intro-body">{slide.description}</p>
+                    <div className="hero__intro-actions">
+                      <a
+                        className="btn btn--primary"
+                        href={`#${slide.ctaTarget}`}
+                        tabIndex={isActive ? 0 : -1}
+                        onClick={(e) => handleCta(e, slide.ctaTarget)}
+                      >
+                        <span className="btn__label">{slide.ctaLabel}</span>
                         <Icon name="arrowRight" size={18} className="btn__icon" />
                       </a>
-                      <a className="btn btn--ghost" href="#about" onClick={(e) => { e.preventDefault(); scrollToSection('about'); }}>
-                        <span className="btn__label">About Us</span>
-                      </a>
+                      {slide.secondaryCtaLabel ? (
+                        <a
+                          className="btn btn--ghost"
+                          href={`#${slide.secondaryCtaTarget}`}
+                          tabIndex={isActive ? 0 : -1}
+                          onClick={(e) => handleCta(e, slide.secondaryCtaTarget)}
+                        >
+                          <span className="btn__label">{slide.secondaryCtaLabel}</span>
+                        </a>
+                      ) : null}
                     </div>
-                  ) : null}
-                </>
-              )}
-            </div>
-          ))}
+                  </div>
+                </div>
+              );
+            }
 
-          <ol className="hero__rail hero__chrome" aria-label="Story chapters">
-            {HERO_CHAPTERS.map((c, i) => (
-              <li key={c.id}>
-                <button type="button" className={activeChapter === i ? 'is-active' : ''} onClick={() => jumpToChapter(i)} aria-label={`Go to chapter ${i + 1}`}>
-                  0{i + 1}
-                </button>
-              </li>
-            ))}
-          </ol>
+            return (
+              <div
+                key={slide.id}
+                className={`hero__content hero__content--${slide.align} ${isActive ? 'is-active' : ''}`}
+                aria-hidden={!isActive}
+              >
+                <p className="hero__eyebrow">
+                  <span className="hero__eyebrow-dot" aria-hidden="true" />
+                  <span>{slide.wildlife}</span>
+                </p>
 
-          <div className="hero__coords hero__chrome" aria-hidden="true">
-            {BRAND.coords}
+                <HeadingTag className="hero__title">{slide.title}</HeadingTag>
+
+                <p className="hero__desc">{slide.description}</p>
+
+                <div className="hero__cta-wrap">
+                  <a
+                    className="btn btn--primary hero__cta-btn"
+                    href={`#${slide.ctaTarget}`}
+                    tabIndex={isActive ? 0 : -1}
+                    onClick={(e) => handleCta(e, slide.ctaTarget)}
+                  >
+                    <span className="btn__label">{slide.ctaLabel}</span>
+                    <Icon name="arrowRight" size={16} className="btn__icon" />
+                  </a>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Bottom chrome: discreet brand signature, 11 slide indicators, and Prev/Next arrows only */}
+        <div className="hero__footer">
+          <div className="hero__signature" aria-hidden="true">
+            <span className="hero__sig-brand">{BRAND.name}</span>
+            <span className="hero__sig-tag">{BRAND.tagline}</span>
           </div>
 
-          <div className="hero__scroll hero__chrome" aria-hidden="true">
-            <span>Scroll to explore</span>
-            <i />
+          <div className="hero__dots" role="tablist" aria-label="Select wildlife slide">
+            {HERO_SLIDES.map((slide, idx) => {
+              const isActive = idx === active;
+              return (
+                <button
+                  key={slide.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={`Slide ${idx + 1}: ${slide.title}`}
+                  className={`hero__dot ${isActive ? 'is-active' : ''}`}
+                  onClick={() => goTo(idx)}
+                >
+                  <span
+                    key={isActive ? `bar-${active}-${cycle}` : `idle-${idx}`}
+                    className="hero__dot-fill"
+                    style={isActive ? { '--slide-ms': `${SLIDE_DURATION_MS}ms` } : undefined}
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="hero__controls">
+            <button
+              type="button"
+              className="hero__ctrl"
+              onClick={() => step(-1)}
+              aria-label="Previous wildlife slide"
+              title="Previous slide"
+            >
+              <Icon name="chevronLeft" size={16} />
+            </button>
+
+            <button
+              type="button"
+              className="hero__ctrl"
+              onClick={() => step(1)}
+              aria-label="Next wildlife slide"
+              title="Next slide"
+            >
+              <Icon name="chevronRight" size={16} />
+            </button>
           </div>
         </div>
       </div>

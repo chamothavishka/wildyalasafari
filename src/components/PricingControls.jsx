@@ -52,7 +52,7 @@ export function JeepSelector({ safariId, value, onChange }) {
           onClick={() => onChange(id)}
         >
           <strong>{JEEPS[id].name}</strong>
-          <span>{formatLKR(getRates(safariId, id).base)} base</span>
+          <span>{formatLKR(getRates(safariId, id).jeepPrice)} / jeep</span>
         </button>
       ))}
     </div>

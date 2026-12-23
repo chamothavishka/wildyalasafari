@@ -1,47 +1,55 @@
 /**
- * Centralised safari pricing configuration and calculation.
+ * Centralised safari jeep pricing configuration and calculation.
  *
- * All prices are in LKR (the base currency). Every package card, the booking
- * summary and the payment section read from this single source of truth.
+ * All prices are in LKR (Jeep Price Only — Entrance Tickets Not Included).
+ * Every package card, calculator, concierge quote, and inquiry summary reads
+ * from this single source of truth.
  *
- * Rules
- * - The jeep base price covers the jeep and the first adult.
- * - Each additional adult and each child aged 6–11 adds the listed amount.
- * - Children aged 1–5 are always free (but they still occupy a seat).
- * - A jeep carries a maximum of 6 people. Larger groups automatically get
- *   additional jeeps; each additional jeep adds that vehicle's base price.
+ * Rules:
+ * - Each safari jeep has 6 seats (maximum 6 seated guests: Adults + Children aged 6–11).
+ * - Children aged 1–5 are FREE and do NOT count toward the 6 jeep seats.
+ * - Up to 6 seated guests: 1 jeep. 7–12 seated guests: 2 jeeps. 13–18 seated guests: 3 jeeps, etc.
+ * - Total price = required number of jeeps × selected jeep's safari rate.
+ * - Entrance tickets are NOT included.
  */
 
 export const MAX_PER_JEEP = 6;
-export const MAX_GROUP = 30; // larger groups are handled by enquiry
+export const MAX_GROUP = 60;
+export const PRICING_NOTE = 'Jeep Price Only – Entrance Tickets Not Included.';
 
 export const JEEPS = {
   hilux: {
     id: 'hilux',
     name: 'Toyota Hilux',
-    tagline: 'Open-top 4x4 safari pickup',
+    tagline: 'Open-top 4x4 safari pickup · 6 seats',
   },
   cruiser: {
     id: 'cruiser',
-    name: 'Land Cruiser',
-    tagline: 'Classic 4x4 safari cruiser',
+    name: 'Toyota Land Cruiser',
+    tagline: 'Classic 4x4 safari cruiser · 6 seats',
   },
 };
 
 export const SAFARI_PRICING = {
   morning: {
-    hilux: { base: 32000, extraAdult: 13000, extraChild: 7500 },
-    cruiser: { base: 37000, extraAdult: 13000, extraChild: 7500 },
+    hilux: { base: 17000, jeepPrice: 17000 },
+    cruiser: { base: 25000, jeepPrice: 25000 },
   },
   evening: {
-    hilux: { base: 32000, extraAdult: 13000, extraChild: 7500 },
-    cruiser: { base: 37000, extraAdult: 13000, extraChild: 7500 },
+    hilux: { base: 17000, jeepPrice: 17000 },
+    cruiser: { base: 25000, jeepPrice: 25000 },
   },
   fullday: {
-    hilux: { base: 52000, extraAdult: 17000, extraChild: 10000 },
-    cruiser: { base: 62000, extraAdult: 17000, extraChild: 10000 },
+    hilux: { base: 37000, jeepPrice: 37000 },
+    cruiser: { base: 55000, jeepPrice: 55000 },
   },
 };
+
+const ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
+
+export function ordinalJeep(index) {
+  return ORDINALS[index] || `Jeep #${index + 1}`;
+}
 
 export function getRates(safariId, jeepId) {
   const safari = SAFARI_PRICING[safariId];
@@ -51,52 +59,81 @@ export function getRates(safariId, jeepId) {
   return rates;
 }
 
-export function jeepsRequired(totalPeople) {
-  return Math.max(1, Math.ceil(totalPeople / MAX_PER_JEEP));
+export function jeepsRequired(seatedGuests) {
+  const count = Math.max(1, Math.floor(Number(seatedGuests)) || 1);
+  return Math.max(1, Math.ceil(count / MAX_PER_JEEP));
 }
 
-/** Clamp passenger counts to valid ranges (at least one adult, group cap). */
-export function normalisePassengers({ adults = 1, children = 0, infants = 0 } = {}) {
-  const a = Math.max(1, Math.floor(adults) || 1);
-  const c = Math.max(0, Math.floor(children) || 0);
-  const i = Math.max(0, Math.floor(infants) || 0);
+/** Normalise passenger counts (minimum 1 adult; children 1–5 do not occupy a counted seat). */
+export function normalisePassengers({ adults, children = 0, infants = 0, guests } = {}) {
+  const rawAdults = adults !== undefined ? adults : guests !== undefined ? guests : 1;
+  const a = Math.max(1, Math.floor(Number(rawAdults)) || 1);
+  const c = Math.max(0, Math.floor(Number(children)) || 0);
+  const i = Math.max(0, Math.floor(Number(infants)) || 0);
   return { adults: a, children: c, infants: i };
 }
 
 /**
- * Calculate the full price breakdown in LKR.
- * @returns {{
- *   safariId: string, jeepId: string, adults: number, children: number, infants: number,
- *   totalPeople: number, jeeps: number, rates: object,
- *   baseCost: number, extraAdults: number, extraAdultCost: number,
- *   childCost: number, totalLKR: number
- * }}
+ * Build per-jeep allocation rows based on seated guests (Adults + Children 6–11).
+ * Children 1–5 travel free and are not counted toward jeep seats.
  */
-export function calculatePrice({ safariId, jeepId, adults, children, infants }) {
-  const p = normalisePassengers({ adults, children, infants });
+export function buildJeepBreakdown(seatedGuests, jeepId, jeepPrice) {
+  const jeeps = jeepsRequired(seatedGuests);
+  const jeepName = JEEPS[jeepId].name;
+  const rows = [];
+  let remaining = Math.max(1, seatedGuests);
+  for (let i = 0; i < jeeps; i += 1) {
+    const count = Math.min(MAX_PER_JEEP, remaining);
+    remaining -= count;
+    const guestLabel =
+      i === 0
+        ? `${count} ${count === 1 ? 'guest' : 'guests'}`
+        : `${count} additional ${count === 1 ? 'guest' : 'guests'}`;
+    rows.push({
+      index: i + 1,
+      ordinal: ordinalJeep(i),
+      label: `${ordinalJeep(i)} ${jeepName} (${guestLabel})`,
+      guests: count,
+      priceLKR: jeepPrice,
+    });
+  }
+  return rows;
+}
+
+/**
+ * Calculate the estimated jeep-only safari price in LKR.
+ * Only Adults + Children (6–11) count toward jeep seats; Children (1–5) are free and not counted for seats.
+ */
+export function calculatePrice({ safariId, jeepId, adults, children = 0, infants = 0, guests }) {
+  const p = normalisePassengers({ adults, children, infants, guests });
   const rates = getRates(safariId, jeepId);
-  const totalPeople = p.adults + p.children + p.infants;
-  const jeeps = jeepsRequired(totalPeople);
-  const baseCost = jeeps * rates.base;
-  const extraAdults = Math.max(0, p.adults - 1);
-  const extraAdultCost = extraAdults * rates.extraAdult;
-  const childCost = p.children * rates.extraChild;
+  const seatedGuests = p.adults + p.children;
+  const totalPeople = seatedGuests + p.infants;
+  const jeeps = jeepsRequired(seatedGuests);
+  const jeepPrice = rates.jeepPrice;
+  const totalLKR = jeeps * jeepPrice;
+  const jeepBreakdown = buildJeepBreakdown(seatedGuests, jeepId, jeepPrice);
+
   return {
     safariId,
     jeepId,
     ...p,
+    seatedGuests,
+    guests: seatedGuests,
     totalPeople,
     jeeps,
-    rates,
-    baseCost,
-    extraAdults,
-    extraAdultCost,
-    childCost,
-    totalLKR: baseCost + extraAdultCost + childCost,
+    jeepPrice,
+    rates: { ...rates, extraAdult: 0, extraChild: 0 },
+    jeepBreakdown,
+    baseCost: totalLKR,
+    extraAdults: 0,
+    extraAdultCost: 0,
+    childCost: 0,
+    totalLKR,
   };
 }
 
-/** Lowest possible price for a package (used for "From LKR …" labels). */
+/** Lowest possible jeep price for a package (used for "From LKR …" labels). */
 export function startingPrice(safariId) {
-  return Math.min(...Object.values(SAFARI_PRICING[safariId]).map((r) => r.base));
+  return Math.min(...Object.values(SAFARI_PRICING[safariId]).map((r) => r.jeepPrice));
 }

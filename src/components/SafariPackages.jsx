@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PACKAGES, PACKAGE_MAP } from '../data/content.js';
-import { calculatePrice, startingPrice, JEEPS, MAX_GROUP, MAX_PER_JEEP } from '../lib/pricing.js';
+import { calculatePrice, startingPrice, JEEPS, MAX_GROUP, MAX_PER_JEEP, PRICING_NOTE } from '../lib/pricing.js';
 import { convertFromLKR, formatNumber, formatLKR, getCurrency } from '../lib/currency.js';
 import { saveSelection, bookingUrl, DEFAULT_SELECTION } from '../lib/bookingState.js';
 import { gsap, ScrollTrigger } from '../lib/gsap.js';
@@ -12,14 +12,11 @@ import { PassengerCounter, JeepSelector } from './PricingControls.jsx';
 import VehicleViewer from './VehicleViewer.jsx';
 
 const INCLUSION_ICONS = {
-  'Park entry tickets': 'ticket',
   '4x4 Jeep': 'jeep',
   'Water bottles': 'water',
   'Face masks': 'mask',
   Binoculars: 'binoculars',
-  Breakfast: 'coffee',
   Lunch: 'utensils',
-  Snacks: 'cookie',
 };
 
 function PackageTabs({ value, onChange }) {
@@ -54,7 +51,7 @@ function PackageTabs({ value, onChange }) {
           <span className="pkgtab__text">
             <strong>{p.name}</strong>
             <span>{p.time}</span>
-            <em>From {formatLKR(startingPrice(p.id))}</em>
+            <em>From {formatLKR(startingPrice(p.id))} / jeep</em>
           </span>
           <span className="pkgtab__media" aria-hidden="true" style={{ backgroundImage: `url(${p.media})` }} />
         </button>
@@ -118,14 +115,14 @@ function SafariDetails({ pkg }) {
           <span className="timeline__fill" />
         </span>
         <ol className="timeline__list">
-        {pkg.itinerary.map((s) => (
-          <li key={s.time + s.title} className="timeline__item anim-in">
-            <span className="timeline__dot" aria-hidden="true" />
-            <span className="timeline__time">{s.time}</span>
-            <strong className="timeline__title">{s.title}</strong>
-            <span className="timeline__text">{s.text}</span>
-          </li>
-        ))}
+          {pkg.itinerary.map((s) => (
+            <li key={s.time + s.title} className="timeline__item anim-in">
+              <span className="timeline__dot" aria-hidden="true" />
+              <span className="timeline__time">{s.time}</span>
+              <strong className="timeline__title">{s.title}</strong>
+              <span className="timeline__text">{s.text}</span>
+            </li>
+          ))}
         </ol>
       </div>
 
@@ -134,7 +131,7 @@ function SafariDetails({ pkg }) {
         <span>{pkg.note}</span>
       </p>
 
-      <p className="label anim-in">Inclusions</p>
+      <p className="label anim-in">Jeep Amenities</p>
       <ul className="inclusions">
         {pkg.inclusions.map((inc) => (
           <li key={inc} className="inclusion anim-in">
@@ -150,18 +147,23 @@ function SafariDetails({ pkg }) {
 }
 
 function PricingCalculator({ sel, setSel, price, onBook, viewerRef, booking }) {
-  const [showBreakdown, setShowBreakdown] = useState(false);
   const cur = getCurrency(sel.currency);
   const totalConverted = convertFromLKR(price.totalLKR, sel.currency);
-  const remaining = MAX_GROUP - price.totalPeople;
+  const remainingSeats = MAX_GROUP - price.seatedGuests;
   const set = (k) => (v) => setSel((s) => ({ ...s, [k]: v }));
-  // Functional updates so rapid repeated taps never read a stale count.
-  const step = (k, min) => (d) =>
+
+  const stepSeated = (k, min) => (d) =>
     setSel((s) => {
-      const people = s.adults + s.children + s.infants;
-      if (d > 0 && people >= MAX_GROUP) return s;
-      return { ...s, [k]: Math.max(min, s[k] + d) };
+      const seated = (s.adults || 1) + (s.children || 0);
+      if (d > 0 && seated >= MAX_GROUP) return s;
+      return { ...s, [k]: Math.max(min, (s[k] || 0) + d) };
     });
+
+  const stepInfants = (d) =>
+    setSel((s) => ({
+      ...s,
+      infants: Math.min(20, Math.max(0, (s.infants || 0) + d)),
+    }));
 
   return (
     <div className="calc glass" id="calculator">
@@ -173,7 +175,7 @@ function PricingCalculator({ sel, setSel, price, onBook, viewerRef, booking }) {
               {JEEPS[sel.jeepId].name}
             </p>
           </div>
-          <span className="chip">4x4 · Max {MAX_PER_JEEP} guests</span>
+          <span className="chip">4x4 · {MAX_PER_JEEP} seats</span>
         </div>
         <VehicleViewer ref={viewerRef} jeepId={sel.jeepId} />
       </div>
@@ -182,35 +184,44 @@ function PricingCalculator({ sel, setSel, price, onBook, viewerRef, booking }) {
         <p className="label">Jeep Category</p>
         <JeepSelector safariId={sel.safariId} value={sel.jeepId} onChange={set('jeepId')} />
 
-        <h4 className="calc__title">Build Your Group and Get an Instant Price</h4>
+        <p className="note calc__ticket-note">
+          <Icon name="info" size={16} />
+          <strong>{PRICING_NOTE}</strong>
+        </p>
+
+        <h4 className="calc__title">Build Your Group for Instant Jeep Pricing</h4>
         <PassengerCounter
           id="c-adults"
           label="Adults"
-          note={`${formatLKR(price.rates.base)} base + ${formatLKR(price.rates.extraAdult)} each extra`}
+          note={`Counts toward ${MAX_PER_JEEP} seats per jeep`}
           value={sel.adults}
           min={1}
-          max={sel.adults + remaining}
-          onStep={step('adults', 1)}
+          max={sel.adults + remainingSeats}
+          onStep={stepSeated('adults', 1)}
         />
         <PassengerCounter
           id="c-children"
           label="Children"
           sublabel="Age 6–11"
-          note={`${formatLKR(price.rates.extraChild)} per child`}
+          note={`Counts toward ${MAX_PER_JEEP} seats per jeep`}
           value={sel.children}
-          max={sel.children + remaining}
-          onStep={step('children', 0)}
+          min={0}
+          max={sel.children + remainingSeats}
+          onStep={stepSeated('children', 0)}
         />
         <PassengerCounter
           id="c-infants"
           label="Children"
           sublabel="Age 1–5"
-          note={<span className="free">Always free</span>}
+          note={<span className="free">Free · Not counted for seats</span>}
           value={sel.infants}
-          max={sel.infants + remaining}
-          onStep={step('infants', 0)}
+          min={0}
+          max={20}
+          onStep={stepInfants}
         />
-        {remaining <= 0 ? <p className="calc__cap">For groups of more than {MAX_GROUP} guests, please contact us for a tailored quote.</p> : null}
+        {remainingSeats <= 0 ? (
+          <p className="calc__cap">For groups larger than {MAX_GROUP} seated guests, please send an inquiry for a tailored fleet arrangement.</p>
+        ) : null}
 
         <div className="calc__jeeps">
           <span className="calc__jeeps-icon">
@@ -221,41 +232,15 @@ function PricingCalculator({ sel, setSel, price, onBook, viewerRef, booking }) {
               <AnimatedNumber value={price.jeeps} format={(v) => Math.round(v)} duration={0.4} /> {price.jeeps === 1 ? 'Jeep' : 'Jeeps'} Required
             </strong>
             <span>
-              {price.totalPeople} {price.totalPeople === 1 ? 'guest' : 'guests'} · max {MAX_PER_JEEP} per jeep
+              {price.seatedGuests} seated {price.seatedGuests === 1 ? 'guest' : 'guests'} · {MAX_PER_JEEP} seats per jeep
+              {price.infants > 0 ? ` · ${price.infants} ${price.infants === 1 ? 'child' : 'children'} (1–5) free` : ''}
             </span>
           </div>
         </div>
 
-        <button type="button" className="calc__toggle" aria-expanded={showBreakdown} aria-controls="breakdown" onClick={() => setShowBreakdown((v) => !v)}>
-          Price breakdown
-          <Icon name="chevronDown" size={16} />
-        </button>
-        <dl id="breakdown" className={`breakdown ${showBreakdown ? 'is-open' : ''}`}>
-          <div>
-            <dt>
-              {price.jeeps} × {JEEPS[sel.jeepId].name} (incl. 1st adult)
-            </dt>
-            <dd>{formatLKR(price.baseCost)}</dd>
-          </div>
-          <div>
-            <dt>
-              {price.extraAdults} × extra adult
-            </dt>
-            <dd>{formatLKR(price.extraAdultCost)}</dd>
-          </div>
-          <div>
-            <dt>{price.children} × child (6–11)</dt>
-            <dd>{formatLKR(price.childCost)}</dd>
-          </div>
-          <div>
-            <dt>{price.infants} × child (1–5)</dt>
-            <dd>Free</dd>
-          </div>
-        </dl>
-
         <div className="calc__total">
           <div>
-            <p className="label">Total Price</p>
+            <p className="label">Estimated Jeep Price</p>
             <p className="total" aria-live="polite">
               <span className="total__code">{cur.code}</span>
               <AnimatedNumber value={totalConverted} format={(v) => formatNumber(v, cur.code)} className="total__num" />
@@ -269,7 +254,6 @@ function PricingCalculator({ sel, setSel, price, onBook, viewerRef, booking }) {
           <span className="btn__label">Book This Tour</span>
           <Icon name="arrowRight" size={20} className="btn__icon" />
         </button>
-        <p className="calc__fine">Converted prices use indicative exchange rates. Payment is made in USD or LKR.</p>
       </div>
     </div>
   );
@@ -292,10 +276,13 @@ export default function SafariPackages({ onBookTransition }) {
     let inSection = false;
     let totalVisible = false;
     const update = () => setStickyVisible(inSection && !totalVisible);
-    const io1 = new IntersectionObserver(([e]) => {
-      inSection = e.isIntersecting;
-      update();
-    }, { rootMargin: '-30% 0px -30% 0px' });
+    const io1 = new IntersectionObserver(
+      ([e]) => {
+        inSection = e.isIntersecting;
+        update();
+      },
+      { rootMargin: '-30% 0px -30% 0px' }
+    );
     const io2 = new IntersectionObserver(([e]) => {
       totalVisible = e.isIntersecting;
       update();
@@ -337,7 +324,7 @@ export default function SafariPackages({ onBookTransition }) {
           Choose Your <em>Safari Experience</em>
         </Heading>
         <p className="lede" data-reveal="up">
-          Select your adults and children to get an instant price. Children aged 1–5 are free on all tours. Each jeep carries a maximum of 6 guests — larger groups get an additional jeep at the same rate.
+          <strong>{PRICING_NOTE}</strong> Both the Toyota Hilux and Toyota Land Cruiser have {MAX_PER_JEEP} seats (for adults and children 6–11) — exceeding {MAX_PER_JEEP} seated guests automatically adds an extra jeep at the same rate. Children aged 1–5 are free and not counted toward seats.
         </p>
 
         <PackageTabs value={sel.safariId} onChange={(id) => setSel((s) => ({ ...s, safariId: id }))} />
