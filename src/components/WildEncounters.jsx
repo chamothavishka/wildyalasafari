@@ -93,9 +93,10 @@ export default function WildEncounters() {
           <img
             className="wenc__poster"
             src={MEDIA.elephantPoster}
-            alt="A herd of Asian elephants grazing beside a lagoon in Yala National Park"
+            alt="Wild Sri Lankan elephant walking near safari jeeps in Yala National Park, Sri Lanka"
             width="1600"
             height="900"
+            loading="lazy"
             decoding="async"
           />
           {reduced ? null : (

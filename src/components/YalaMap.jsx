@@ -55,32 +55,9 @@ function CompassRose() {
   );
 }
 
-/** Bespoke luxury cartographic placeholder shown when a destination photograph has not yet been uploaded. */
-function DestinationPlaceholder({ dest }) {
-  return (
-    <div className="ymap__placeholder" role="img" aria-label={`${dest.name} — destination photograph placeholder`}>
-      <svg className="ymap__ph-topo" viewBox="0 0 420 260" fill="none" aria-hidden="true">
-        <ellipse cx="210" cy="130" rx="185" ry="102" stroke="rgba(255, 226, 190, 0.08)" strokeWidth="1" />
-        <ellipse cx="210" cy="130" rx="142" ry="78" stroke="rgba(255, 226, 190, 0.1)" strokeWidth="1" strokeDasharray="4 6" />
-        <ellipse cx="210" cy="130" rx="96" ry="52" stroke="rgba(246, 143, 47, 0.16)" strokeWidth="1" />
-        <path d="M20 215 Q120 165 215 182 T405 148" stroke="rgba(125, 178, 134, 0.18)" strokeWidth="1.5" />
-        <path d="M10 190 Q135 125 245 146 T415 112" stroke="rgba(246, 143, 47, 0.14)" strokeWidth="1.2" />
-      </svg>
-      <div className="ymap__ph-inner">
-        <span className="ymap__ph-crest" aria-hidden="true">
-          <Icon name="compass" size={24} strokeWidth={1.5} />
-        </span>
-        <span className="ymap__ph-code">{dest.category}</span>
-        <strong className="ymap__ph-name">{dest.name}</strong>
-        <span className="ymap__ph-note">Photograph ready for upload · {dest.expectedPhotoHint}</span>
-      </div>
-    </div>
-  );
-}
-
 /**
- * Interactive Yala Safari Map — geographically projected SVG wilderness map on the left
- * paired with a dynamic luxury destination information panel on the right.
+ * Interactive Yala Safari Map — geographically projected SVG wilderness map
+ * paired with a compact destination detail bar directly underneath.
  */
 export default function YalaMap() {
   const [selectedId, setSelectedId] = useState('block-1');
@@ -88,7 +65,6 @@ export default function YalaMap() {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
-  const [failedImages, setFailedImages] = useState(() => new Set());
 
   const dragRef = useRef(null);
   const canvasRef = useRef(null);
@@ -187,8 +163,6 @@ export default function YalaMap() {
       handleSelect(id);
     }
   };
-
-  const hasPhoto = Boolean(activeDest.image) && !failedImages.has(activeDest.id);
 
   // Transform around center of SVG viewBox for smooth zoom & pan
   const cx = MAP_VIEWBOX.width / 2;
@@ -536,71 +510,41 @@ export default function YalaMap() {
               })}
             </div>
 
-            <p className="ymap__disclaimer">
-              Hover or tap any park region to explore · Illustrative cartographic map plotted from regional coordinates, rivers, and park gateways.
-            </p>
-          </div>
-
-          {/* RIGHT: Premium Dynamic Destination Information Panel */}
-          <aside className="ymap__panel glass" aria-live="polite" aria-labelledby="ymap-dest-title">
-            <div key={activeDest.id} className="ymap__panel-inner">
-              {/* Large Rounded Destination Photograph (or Luxury Placeholder if photo not uploaded yet) */}
-              <div className="ymap__media">
-                {hasPhoto ? (
-                  <img
-                    className="ymap__img"
-                    src={activeDest.image}
-                    alt={`${activeDest.name} landscape and wildlife habitat`}
-                    width="1200"
-                    height="750"
-                    decoding="async"
-                    onError={() => setFailedImages((curr) => new Set(curr).add(activeDest.id))}
-                  />
-                ) : (
-                  <DestinationPlaceholder dest={activeDest} />
-                )}
-
-                <div className="ymap__media-badges">
-                  <span className="chip ymap__badge-num">
+            {/* Compact Small Destination Details Bar Directly Under the Map */}
+            <aside className="ymap__mini glass" aria-live="polite" aria-labelledby="ymap-dest-title">
+              <div key={activeDest.id} className="ymap__mini-inner">
+                <div className="ymap__mini-body">
+                  <div className="ymap__mini-meta">
                     <span className="section-tag__dot" aria-hidden="true" />
-                    {activeDest.kind === 'yala-block' ? `Yala Block ${activeDest.code}` : activeDest.code === '06' ? 'Block 06 · Separate Park' : 'Separate National Park'}
-                  </span>
-                  <span className="ymap__badge-coords">{activeDest.coordinates}</span>
+                    <span className="ymap__mini-cat">{activeDest.category}</span>
+                    <span className="ymap__mini-sep" aria-hidden="true">·</span>
+                    <span className="ymap__mini-coords">{activeDest.coordinates}</span>
+                  </div>
+                  <h3 id="ymap-dest-title" className="ymap__mini-title">
+                    {activeDest.name}
+                  </h3>
+                  <p className="ymap__mini-desc">{activeDest.description}</p>
+                  <p className="ymap__mini-gate">
+                    <Icon name="pin" size={13} />
+                    <span>{activeDest.gateway}</span>
+                  </p>
                 </div>
-              </div>
 
-              {/* Editorial Destination Information */}
-              <div className="ymap__info">
-                <p className="eyebrow ymap__cat">{activeDest.category}</p>
-                <h3 id="ymap-dest-title" className="ymap__dest-name">
-                  {activeDest.name}
-                </h3>
-                <p className="ymap__desc">{activeDest.description}</p>
-
-                <dl className="ymap__geo">
-                  <div>
-                    <dt>
-                      <Icon name="pin" size={14} /> Primary Gateway
-                    </dt>
-                    <dd>{activeDest.gateway}</dd>
+                <div className="ymap__mini-actions">
+                  <div className="ymap__stepper" aria-label="Step between destinations">
+                    <button type="button" onClick={() => stepDestination(-1)} aria-label="Previous destination" title="Previous destination">
+                      <Icon name="chevronLeft" size={15} />
+                    </button>
+                    <span className="tabular">
+                      {String(activeIdx + 1).padStart(2, '0')} / {String(MAP_DESTINATIONS.length).padStart(2, '0')}
+                    </span>
+                    <button type="button" onClick={() => stepDestination(1)} aria-label="Next destination" title="Next destination">
+                      <Icon name="chevronRight" size={15} />
+                    </button>
                   </div>
-                  <div>
-                    <dt>
-                      <Icon name="leaf" size={14} /> Habitat &amp; Terrain
-                    </dt>
-                    <dd>{activeDest.landscape}</dd>
-                  </div>
-                </dl>
 
-                <ul className="ymap__tags" aria-label="Destination highlights">
-                  {activeDest.highlights.map((tag) => (
-                    <li key={tag}>{tag}</li>
-                  ))}
-                </ul>
-
-                <div className="ymap__panel-foot">
                   <a
-                    className="btn btn--primary ymap__cta"
+                    className="btn btn--primary ymap__mini-cta"
                     href="#packages"
                     onClick={(e) => {
                       e.preventDefault();
@@ -608,24 +552,16 @@ export default function YalaMap() {
                     }}
                   >
                     <span className="btn__label">Explore Safari Packages</span>
-                    <Icon name="arrowRight" size={17} className="btn__icon" />
+                    <Icon name="arrowRight" size={15} className="btn__icon" />
                   </a>
-
-                  <div className="ymap__stepper" aria-label="Step between destinations">
-                    <button type="button" onClick={() => stepDestination(-1)} aria-label="Previous destination" title="Previous destination">
-                      <Icon name="chevronLeft" size={16} />
-                    </button>
-                    <span className="tabular">
-                      {String(activeIdx + 1).padStart(2, '0')} / {String(MAP_DESTINATIONS.length).padStart(2, '0')}
-                    </span>
-                    <button type="button" onClick={() => stepDestination(1)} aria-label="Next destination" title="Next destination">
-                      <Icon name="chevronRight" size={16} />
-                    </button>
-                  </div>
                 </div>
               </div>
-            </div>
-          </aside>
+            </aside>
+
+            <p className="ymap__disclaimer">
+              Hover or tap any park region to explore · Illustrative cartographic map plotted from regional coordinates, rivers, and park gateways.
+            </p>
+          </div>
         </div>
       </div>
     </section>

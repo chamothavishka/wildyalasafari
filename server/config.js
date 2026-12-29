@@ -50,9 +50,22 @@ export function loadConfig(env = process.env) {
       password: env.EMAIL_PASSWORD || '',
       from: env.EMAIL_FROM || '',
     },
+    googleReviews: {
+      apiKey: env.GOOGLE_PLACES_API_KEY || '',
+      placeId: env.GOOGLE_PLACE_ID || '',
+      profileUrl: env.GOOGLE_PROFILE_URL || 'https://maps.app.goo.gl/ZcMr5eEC11MMNrmQ7?g_st=aw',
+      writeReviewUrl: env.GOOGLE_REVIEW_URL || '',
+    },
+    analytics: {
+      ga4Id: /^G-[A-Z0-9]+$/i.test(String(env.GA_MEASUREMENT_ID || env.VITE_GA4_MEASUREMENT_ID || '').trim())
+        ? String(env.GA_MEASUREMENT_ID || env.VITE_GA4_MEASUREMENT_ID).trim()
+        : '',
+    },
+    canonicalHost: String(env.CANONICAL_HOST || 'www.wildyalasafari.com').trim().toLowerCase(),
   };
   cfg.payhere.enabled = Boolean(cfg.payhere.merchantId && cfg.payhere.merchantSecret);
   cfg.email.enabled = Boolean(cfg.email.host && cfg.email.from);
+  cfg.googleReviews.enabled = Boolean(cfg.googleReviews.apiKey && cfg.googleReviews.placeId);
   cfg.cookieSecure = isProd && cfg.siteUrl.startsWith('https://');
   return cfg;
 }
@@ -70,6 +83,7 @@ export function validateConfig(cfg) {
   if (cfg.isProd && cfg.siteUrl && !cfg.siteUrl.startsWith('https://')) warnings.push('SITE_URL is not https:// — cookies will not be marked Secure and the payment gateway may refuse the callback URLs.');
   if (!cfg.payhere.enabled) warnings.push('PayHere is not configured (PAYHERE_MERCHANT_ID / PAYHERE_MERCHANT_SECRET): bookings cannot be paid until it is.');
   if (!cfg.email.enabled) warnings.push('E-mail is not configured (EMAIL_HOST / EMAIL_FROM …): confirmation e-mails will be queued as FAILED until it is.');
+  if (!cfg.googleReviews.enabled) warnings.push('Google Reviews is not configured (GOOGLE_PLACES_API_KEY / GOOGLE_PLACE_ID): live Google reviews will stay in setup-ready mode until configured.');
   if (cfg.payhere.enabled && cfg.payhere.mode === 'sandbox' && cfg.isProd) warnings.push('PAYHERE_MODE is "sandbox" in production — no real money will be taken.');
   return { fatal, warnings };
 }

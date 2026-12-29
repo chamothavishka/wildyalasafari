@@ -19,8 +19,22 @@ services:
         value: production
       - key: TRUST_PROXY
         value: "1"
-      # Public address of the site (no trailing slash). Set in the Render dashboard.
+      # Public canonical address of the site (set to https://www.wildyalasafari.com in Render dashboard).
       - key: SITE_URL
+        sync: false
+      - key: CANONICAL_HOST
+        value: www.wildyalasafari.com
+      # --- Google Business Profile / Places API (New) — optional live Google Reviews
+      - key: GOOGLE_PLACES_API_KEY
+        sync: false
+      - key: GOOGLE_PLACE_ID
+        sync: false
+      # --- Google Search Console & GA4 (paste real IDs in Render dashboard when ready)
+      - key: VITE_GOOGLE_SITE_VERIFICATION
+        sync: false
+      - key: VITE_GA4_MEASUREMENT_ID
+        sync: false
+      - key: GA_MEASUREMENT_ID
         sync: false
       # MongoDB Atlas connection string. Set in the Render dashboard (secret).
       - key: MONGODB_URI

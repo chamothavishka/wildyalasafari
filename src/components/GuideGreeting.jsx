@@ -188,7 +188,7 @@ function BotMessage({ m, reduced, onGrow, onAsk, onAction }) {
 
   return (
     <div className="gmsg gmsg--bot">
-      <img className="gmsg__face" src={FACE} alt="" aria-hidden="true" />
+      <img className="gmsg__face" src={FACE} alt="" width="34" height="34" loading="lazy" decoding="async" aria-hidden="true" />
       <div className="gmsg__col">
         <div className="gmsg__bubble">
           <p>{tokens.slice(0, shown).join('')}</p>
@@ -313,7 +313,7 @@ export default function GuideGreeting() {
 
       <button type="button" className="guide__open" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="guide-chat" hidden={open}>
         <span className="gopen__avatar" aria-hidden="true">
-          <img src={FACE} alt="" />
+          <img src={FACE} alt="" width="44" height="44" loading="lazy" decoding="async" />
           <i />
         </span>
         <span className="gopen__text">
@@ -331,7 +331,7 @@ export default function GuideGreeting() {
             <Icon name="rotate" size={15} />
           </button>
           <span className="gchat__avatar" aria-hidden="true">
-            <img src={FACE} alt="" />
+            <img src={FACE} alt="" width="44" height="44" loading="lazy" decoding="async" />
           </span>
           <button type="button" className="gchat__tool gchat__tool--right" onClick={() => setOpen(false)} aria-label="Close chat">
             <Icon name="close" size={15} />
@@ -373,7 +373,7 @@ export default function GuideGreeting() {
 
           {thinking ? (
             <div className="gmsg gmsg--bot gmsg--typing" aria-label="The concierge is typing">
-              <img className="gmsg__face" src={FACE} alt="" aria-hidden="true" />
+              <img className="gmsg__face" src={FACE} alt="" width="34" height="34" loading="lazy" decoding="async" aria-hidden="true" />
               <div className="gmsg__bubble">
                 <i />
                 <i />

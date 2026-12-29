@@ -2,8 +2,10 @@ import { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/index.css';
 import { flagLowPower } from './lib/env.js';
+import { initAnalytics } from './lib/analytics.js';
 
 flagLowPower();
+initAnalytics();
 import Navbar from './components/Navbar.jsx';
 import Footer from './components/Footer.jsx';
 import { Field, AnimatedNumber } from './components/ui.jsx';

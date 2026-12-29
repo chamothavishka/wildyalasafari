@@ -1,316 +1,334 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { GALLERY, GALLERY_FEATURE } from '../data/content.js';
-import { gsap, scrollToSection } from '../lib/gsap.js';
-import { prefersReducedMotion, isCoarsePointer } from '../lib/env.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { GALLERY_INTRO, GALLERY_PHOTOS, GALLERY_VIDEOS, MOTION_INTRO } from '../data/galleryMedia.js';
+import { gsap } from '../lib/gsap.js';
+import { prefersReducedMotion } from '../lib/env.js';
 import { SectionTag, Heading, Modal, CloseButton } from './ui.jsx';
 import Icon from './Icon.jsx';
 import GuestMoments from './GuestMoments.jsx';
 
-const LIGHTBOX_ITEMS = [GALLERY_FEATURE.video, ...GALLERY];
+const pad2 = (n) => String(n).padStart(2, '0');
 
-/** Playback controller for the featured cinema safari film (auto-play in view, seek, sound toggle). */
-function useGalleryVideo({ pausedExternal, muted, onToggleMute }) {
-  const videoRef = useRef(null);
-  const userPausedRef = useRef(false);
-  const visibleRef = useRef(false);
-  const [playing, setPlaying] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const reduced = prefersReducedMotion();
-
-  useEffect(() => {
-    const v = videoRef.current;
-    if (!v) return undefined;
-
-    const onPlay = () => setPlaying(true);
-    const onPause = () => setPlaying(false);
-    const onTime = () => {
-      if (v.duration && Number.isFinite(v.duration)) {
-        setProgress((v.currentTime / v.duration) * 100);
-      }
-    };
-
-    v.addEventListener('play', onPlay);
-    v.addEventListener('pause', onPause);
-    v.addEventListener('timeupdate', onTime);
-
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        visibleRef.current = entry.isIntersecting;
-        if (entry.isIntersecting && !userPausedRef.current && !pausedExternal && !reduced) {
-          v.play().catch(() => {});
-        } else {
-          v.pause();
-        }
-      },
-      { threshold: 0.25 }
-    );
-    io.observe(v);
-
-    return () => {
-      io.disconnect();
-      v.removeEventListener('play', onPlay);
-      v.removeEventListener('pause', onPause);
-      v.removeEventListener('timeupdate', onTime);
-    };
-  }, [pausedExternal, reduced]);
-
-  useEffect(() => {
-    const v = videoRef.current;
-    if (!v) return;
-    v.muted = muted;
-  }, [muted]);
-
-  useEffect(() => {
-    const v = videoRef.current;
-    if (!v) return;
-    if (pausedExternal) {
-      v.pause();
-    } else if (visibleRef.current && !userPausedRef.current && !reduced) {
-      v.play().catch(() => {});
-    }
-  }, [pausedExternal, reduced]);
-
-  const togglePlay = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    if (v.paused) {
-      userPausedRef.current = false;
-      v.play().catch(() => {});
-    } else {
-      userPausedRef.current = true;
-      v.pause();
-    }
-  };
-
-  const toggleMute = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    const willUnmute = muted;
-    onToggleMute(willUnmute);
-    if (willUnmute && v.paused) {
-      userPausedRef.current = false;
-      v.muted = false;
-      v.play().catch(() => {});
-    }
-  };
-
-  const onSeek = (e) => {
-    const v = videoRef.current;
-    if (!v || !v.duration) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-    v.currentTime = ratio * v.duration;
-    setProgress(ratio * 100);
-  };
-
-  return { videoRef, playing, progress, togglePlay, toggleMute, onSeek };
-}
-
-/** Split-screen luxury cinema showcase for the featured Yala National Park entrance film. */
-function FeaturedCinema({ item, onOpen, pausedExternal, muted, onToggleMute }) {
+/**
+ * Full-Viewport-Style Cinematic Wildlife Photography Slider
+ * Inspired by BBC Earth / Animal Planet dark documentary photography experiences.
+ * Features zero-glitch stacked crossfades, editorial left typography, slide counter,
+ * 3 vertical bottom-right previews, keyboard + swipe navigation, and EXPLORE ALL access.
+ */
+function PhotoShowcase({ photos, activeIdx, onSelect, onStep, onOpenExplore, onOpenLightbox, modalOpen }) {
+  const [layers, setLayers] = useState([{ idx: activeIdx, uid: 0 }]);
+  const uidRef = useRef(0);
   const stageRef = useRef(null);
-  const { videoRef, playing, progress, togglePlay, toggleMute, onSeek } = useGalleryVideo({
-    pausedExternal,
-    muted,
-    onToggleMute,
-  });
+  const touchRef = useRef(null);
+  const active = photos[activeIdx];
+  const total = photos.length;
 
-  const onStageMove = (e) => {
-    if (prefersReducedMotion() || isCoarsePointer() || !stageRef.current) return;
-    const r = stageRef.current.getBoundingClientRect();
-    stageRef.current.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`);
-    stageRef.current.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`);
-  };
+  // Stack incoming slide smoothly on top of outgoing slide to prevent any flash or jump
+  useEffect(() => {
+    setLayers((curr) => {
+      const top = curr[curr.length - 1];
+      if (top && top.idx === activeIdx) return curr;
+      uidRef.current += 1;
+      return [...curr.slice(-1), { idx: activeIdx, uid: uidRef.current }];
+    });
+  }, [activeIdx]);
 
-  return (
-    <article className="gcinema glass" data-reveal="up">
-      <div
-        ref={stageRef}
-        className={`gcinema__stage ${playing ? 'is-playing' : 'is-paused'}`}
-        onPointerMove={onStageMove}
-      >
-        <video
-          ref={videoRef}
-          className="gcinema__video"
-          src={item.src}
-          muted={muted}
-          loop
-          playsInline
-          preload="metadata"
-          onClick={togglePlay}
-          onDoubleClick={onOpen}
-          aria-label={item.title}
-        />
-        <span className="gcinema__vignette" aria-hidden="true" />
-        <span className="tile__sheen" aria-hidden="true" />
+  // Prune buried layer cleanly once transition settles
+  useEffect(() => {
+    if (layers.length <= 1) return undefined;
+    const t = window.setTimeout(() => {
+      setLayers((curr) => (curr.length > 1 ? curr.slice(-1) : curr));
+    }, 1150);
+    return () => window.clearTimeout(t);
+  }, [layers]);
 
-        <div className="gcinema__topbar">
-          <span className="chip chip--live">
-            <Icon name="play" size={11} /> {item.badge}
-          </span>
-          <div className="gcinema__controls">
-            <button
-              type="button"
-              className="gcinema__ctrl"
-              onClick={togglePlay}
-              aria-label={playing ? 'Pause safari film' : 'Play safari film'}
-              title={playing ? 'Pause' : 'Play'}
-            >
-              <Icon name={playing ? 'pause' : 'play'} size={15} />
-            </button>
-            <button
-              type="button"
-              className="gcinema__ctrl"
-              onClick={toggleMute}
-              aria-label={muted ? 'Unmute safari film' : 'Mute safari film'}
-              title={muted ? 'Sound on' : 'Mute'}
-            >
-              <Icon name={muted ? 'volumeOff' : 'volumeOn'} size={15} />
-            </button>
-            <button
-              type="button"
-              className="gcinema__ctrl"
-              onClick={onOpen}
-              aria-label="Watch safari film full screen"
-              title="Full screen"
-            >
-              <Icon name="expand" size={15} />
-            </button>
-          </div>
-        </div>
+  // Lightly preload only the immediate next & previous photographs (never the whole set at once)
+  useEffect(() => {
+    const nextPhoto = photos[(activeIdx + 1) % total];
+    const prevPhoto = photos[(activeIdx - 1 + total) % total];
+    [nextPhoto, prevPhoto].forEach((p) => {
+      if (!p) return;
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = p.src;
+    });
+  }, [activeIdx, photos, total]);
 
-        <button
-          type="button"
-          className="gcinema__playcenter"
-          onClick={togglePlay}
-          aria-label="Play safari film"
-          tabIndex={playing ? -1 : 0}
-        >
-          <Icon name="play" size={26} />
-        </button>
+  // Keyboard arrow navigation when showcase is visible/focused and no modal is open
+  useEffect(() => {
+    if (modalOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const el = stageRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const inView = rect.top < window.innerHeight * 0.72 && rect.bottom > window.innerHeight * 0.28;
+      if (!inView && !el.contains(document.activeElement)) return;
+      e.preventDefault();
+      onStep(e.key === 'ArrowRight' ? 1 : -1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [modalOpen, onStep]);
 
-        <div
-          className="gcinema__progress"
-          onClick={onSeek}
-          role="slider"
-          aria-label="Film progress"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(progress)}
-          tabIndex={-1}
-        >
-          <span style={{ width: `${progress}%` }} />
-        </div>
-      </div>
-
-      <div className="gcinema__story">
-        <div className="gcinema__story-top">
-          <p className="eyebrow gcinema__kicker">
-            <span className="section-tag__dot" aria-hidden="true" />
-            {item.kicker}
-          </p>
-          <h3 className="gcinema__title">
-            {item.titlePrefix}
-            <em>{item.accent}</em>
-          </h3>
-          <p className="gcinema__desc">{item.caption}</p>
-        </div>
-
-        <div className="gcinema__story-foot">
-          <ul className="gcinema__meta">
-            {item.details.map((d) => (
-              <li key={d.label}>
-                <Icon name={d.icon} size={14} />
-                <span>{d.label}</span>
-              </li>
-            ))}
-          </ul>
-
-          <div className="gcinema__actions">
-            <button type="button" className="btn btn--primary" onClick={onOpen}>
-              <Icon name="play" size={14} />
-              <span className="btn__label">Watch Full Screen</span>
-            </button>
-            <button type="button" className="btn btn--ghost" onClick={toggleMute}>
-              <Icon name={muted ? 'volumeOff' : 'volumeOn'} size={15} />
-              <span className="btn__label">{muted ? 'Sound On' : 'Mute'}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </article>
+  // Next 3 upcoming photographs for the Animal Planet-style vertical preview strip
+  const previews = useMemo(
+    () =>
+      [1, 2, 3].map((offset) => {
+        const idx = (activeIdx + offset) % total;
+        return { idx, photo: photos[idx] };
+      }),
+    [activeIdx, photos, total]
   );
-}
 
-/** Editorial gallery photograph card (zero numbers, subtle tilt, frosted category pill & hover story reveal). */
-function GalleryCard({ item, index, onOpen }) {
-  const ref = useRef(null);
-
-  const onMove = (e) => {
-    if (prefersReducedMotion() || isCoarsePointer() || !ref.current) return;
-    const r = ref.current.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5;
-    const y = (e.clientY - r.top) / r.height - 0.5;
-    ref.current.style.setProperty('--rx', `${(-y * 4.5).toFixed(2)}deg`);
-    ref.current.style.setProperty('--ry', `${(x * 5.5).toFixed(2)}deg`);
-    ref.current.style.setProperty('--mx', `${(x + 0.5) * 100}%`);
-    ref.current.style.setProperty('--my', `${(y + 0.5) * 100}%`);
-  };
-
-  const onLeave = () => {
-    if (!ref.current) return;
-    ref.current.style.setProperty('--rx', '0deg');
-    ref.current.style.setProperty('--ry', '0deg');
-  };
-
-  const lbIndex = LIGHTBOX_ITEMS.findIndex((l) => l.title === item.title);
+  const progressPct = ((activeIdx + 1) / total) * 100;
 
   return (
-    <button
-      type="button"
-      ref={ref}
-      className={`tile gcard gcard--${item.slot}`}
-      onPointerMove={onMove}
-      onPointerLeave={onLeave}
-      onClick={() => onOpen(lbIndex)}
-      aria-label={`Open ${item.title} in full screen`}
-      data-reveal="up"
-      data-delay={(index % 3) * 0.06}
+    <div
+      ref={stageRef}
+      className="wgal-stage"
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="Moments from the Wild wildlife photography showcase"
+      tabIndex={0}
+      onTouchStart={(e) => {
+        touchRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }}
+      onTouchEnd={(e) => {
+        if (!touchRef.current) return;
+        const dx = e.changedTouches[0].clientX - touchRef.current.x;
+        const dy = e.changedTouches[0].clientY - touchRef.current.y;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          onStep(dx < 0 ? 1 : -1);
+        }
+        touchRef.current = null;
+      }}
     >
-      <span className="tile__media" data-parallax>
-        <img
-          src={item.thumb}
-          srcSet={item.thumb !== item.src ? `${item.thumb} 640w, ${item.src} 1280w` : undefined}
-          sizes="(max-width: 767px) 100vw, 45vw"
-          alt={item.caption}
-          loading="lazy"
-          decoding="async"
-          width="1280"
-          height="960"
-          style={item.pos ? { objectPosition: item.pos } : undefined}
-        />
-      </span>
-      <span className="gcard__shade" aria-hidden="true" />
-      <span className="tile__sheen" aria-hidden="true" />
+      {/* Stacked Full-Bleed Photography Background */}
+      <div className="wgal-stage__slides">
+        {layers.map((layer, layerPos) => {
+          const item = photos[layer.idx];
+          const isTop = layerPos === layers.length - 1;
+          const isEntering = layer.uid > 0 && isTop;
+          return (
+            <div
+              key={layer.uid}
+              className={`wgal-stage__layer ${isEntering ? 'is-entering' : 'is-base'}`}
+              aria-hidden={!isTop}
+            >
+              <img
+                className="wgal-stage__img"
+                src={item.src}
+                alt={isTop ? (item.alt || `${item.title} — ${item.category} in ${item.location}`) : ''}
+                width={item.width || 1600}
+                height={item.height || 1067}
+                loading="lazy"
+                decoding="async"
+                style={{
+                  '--wpos-d': item.pos || '50% 45%',
+                  '--wpos-m': item.mobilePos || item.pos || '50% 45%',
+                }}
+              />
+            </div>
+          );
+        })}
+      </div>
 
-      {item.tag ? <span className="gcard__pill">{item.tag}</span> : null}
+      {/* Subtle Dark Forest-Charcoal Scrims for Crisp Readability Without Dulling the Subject */}
+      <div className="wgal-stage__scrim" aria-hidden="true" />
+      <div className="wgal-stage__frame-glow" aria-hidden="true" />
 
-      <span className="gcard__caption">
-        <span className="gcard__title">{item.title}</span>
-        <span className="gcard__sub">{item.caption}</span>
-      </span>
+      {/* Top Documentary Bar: Category / Location Left · Counter & Full-Screen Right */}
+      <div className="wgal-stage__top">
+        <div className="wgal-stage__meta" key={`meta-${active.id}`}>
+          <span className="wgal-stage__dot" aria-hidden="true" />
+          <span className="wgal-stage__cat">{active.category}</span>
+          {active.location ? (
+            <>
+              <span className="wgal-stage__sep" aria-hidden="true">·</span>
+              <span className="wgal-stage__loc">{active.location}</span>
+            </>
+          ) : null}
+        </div>
 
-      <span className="tile__expand" aria-hidden="true">
-        <Icon name="expand" size={16} />
-      </span>
-    </button>
+        <div className="wgal-stage__top-right">
+          <div className="wgal-stage__counter" aria-live="polite">
+            <span className="wgal-stage__counter-cur">{pad2(activeIdx + 1)}</span>
+            <span className="wgal-stage__counter-slash">/</span>
+            <span className="wgal-stage__counter-tot">{pad2(total)}</span>
+          </div>
+          <button
+            type="button"
+            className="wgal-stage__iconbtn"
+            onClick={() => onOpenLightbox(activeIdx)}
+            aria-label={`View ${active.title} full screen`}
+            title="View full screen"
+          >
+            <Icon name="expand" size={16} />
+          </button>
+        </div>
+      </div>
+
+      {/* Bottom Interactive Editorial Grid: Left Story & Controls · Right Vertical Previews & Explore All */}
+      <div className="wgal-stage__bottom">
+        {/* Left Editorial Typography & Minimal Navigation */}
+        <div className="wgal-stage__copy">
+          <div key={active.id} className="wgal-stage__copy-anim">
+            <h3 className="wgal-stage__title">{active.title}</h3>
+            <p className="wgal-stage__desc">{active.description}</p>
+          </div>
+
+          <div className="wgal-stage__controls">
+            <div className="wgal-stage__arrows">
+              <button
+                type="button"
+                className="wgal-stage__arrow"
+                onClick={() => onStep(-1)}
+                aria-label="Previous wildlife photograph"
+              >
+                <Icon name="chevronLeft" size={18} />
+              </button>
+              <button
+                type="button"
+                className="wgal-stage__arrow"
+                onClick={() => onStep(1)}
+                aria-label="Next wildlife photograph"
+              >
+                <Icon name="chevronRight" size={18} />
+              </button>
+            </div>
+
+            {/* Minimal Progress Track + Direct Slide Dots */}
+            <div className="wgal-stage__progress-wrap" aria-label="Slide progress">
+              <div className="wgal-stage__track">
+                <span className="wgal-stage__fill" style={{ width: `${progressPct}%` }} />
+              </div>
+              <div className="wgal-stage__dots" role="tablist" aria-label="Choose photograph">
+                {photos.map((p, i) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={i === activeIdx}
+                    aria-label={`Slide ${pad2(i + 1)}: ${p.title}`}
+                    className={`wgal-stage__dotbtn ${i === activeIdx ? 'is-active' : ''}`}
+                    onClick={() => onSelect(i)}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Vertical Thumbnail Previews + EXPLORE ALL (Animal Planet inspired) */}
+        <div className="wgal-stage__rail">
+          <div className="wgal-previews" aria-label="Upcoming photographs">
+            {previews.map(({ idx, photo }) => (
+              <button
+                key={photo.id}
+                type="button"
+                className="wgal-preview"
+                onClick={() => onSelect(idx)}
+                aria-label={`Jump to ${photo.title}`}
+              >
+                <img
+                  src={photo.thumb}
+                  alt={photo.alt || `${photo.title} — Yala National Park wildlife photography`}
+                  width="420"
+                  height="560"
+                  loading="lazy"
+                  decoding="async"
+                  style={{ objectPosition: photo.pos || '50% 45%' }}
+                />
+                <span className="wgal-preview__shade" aria-hidden="true" />
+                <span className="wgal-preview__num">{pad2(idx + 1)}</span>
+                <span className="wgal-preview__title">{photo.title}</span>
+              </button>
+            ))}
+          </div>
+
+          <button type="button" className="wgal-explore-btn" onClick={onOpenExplore}>
+            <span className="wgal-explore-btn__label">Explore All</span>
+            <span className="wgal-explore-btn__count">{pad2(total)}</span>
+            <Icon name="arrowUpRight" size={15} />
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
-function Lightbox({ index, onClose, onNav }) {
-  const item = index >= 0 ? LIGHTBOX_ITEMS[index] : null;
-  const mediaRef = useRef(null);
-  const touch = useRef(null);
+/**
+ * Full-Screen Editorial Photography Collection (opened via EXPLORE ALL).
+ * Immersive magazine-proportion spreads (not conventional uniform cards).
+ */
+function ExploreAllModal({ open, photos, onClose, onSelectPhoto }) {
+  return (
+    <Modal open={open} onClose={onClose} labelledBy="explore-collection-title" variant="full" className="wgal-collection-modal">
+      {open ? (
+        <div className="wgal-col">
+          <header className="wgal-col__head">
+            <div>
+              <p className="wgal-col__eyebrow">Wild Yala Safari · Photography Archive</p>
+              <h3 id="explore-collection-title" className="wgal-col__title">
+                Moments from the <em>Wild</em>
+              </h3>
+            </div>
+            <div className="wgal-col__head-right">
+              <span className="wgal-col__count">{pad2(photos.length)} Photographs</span>
+              <CloseButton onClick={onClose} />
+            </div>
+          </header>
+
+          <div className="wgal-col__scroll">
+            <div className="wgal-editorial">
+              {photos.map((photo, idx) => (
+                <button
+                  key={photo.id}
+                  type="button"
+                  className={`wgal-plate wgal-plate--${photo.spread || 'standard'}`}
+                  onClick={() => onSelectPhoto(idx)}
+                  aria-label={`Inspect ${photo.title} full screen`}
+                >
+                  <span className="wgal-plate__media">
+                    <img
+                      src={photo.src}
+                      alt={photo.alt || photo.description}
+                      width={photo.width || 1600}
+                      height={photo.height || 1067}
+                      loading="lazy"
+                      decoding="async"
+                      style={{ objectPosition: photo.pos || '50% 45%' }}
+                    />
+                  </span>
+                  <span className="wgal-plate__shade" aria-hidden="true" />
+                  <span className="wgal-plate__meta">
+                    <span className="wgal-plate__num">{pad2(idx + 1)}</span>
+                    <span className="wgal-plate__cat">{photo.category}</span>
+                  </span>
+                  <span className="wgal-plate__cap">
+                    <strong className="wgal-plate__title">{photo.title}</strong>
+                    <span className="wgal-plate__desc">{photo.description}</span>
+                  </span>
+                  <span className="wgal-plate__expand" aria-hidden="true">
+                    <Icon name="expand" size={16} />
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </Modal>
+  );
+}
+
+/** Immersive Full-Screen Photo Lightbox (Previous, Next, Close, Keyboard & Swipe). */
+function PhotoLightbox({ photos, index, onClose, onNav }) {
+  const item = index >= 0 ? photos[index] : null;
+  const imgRef = useRef(null);
+  const touchRef = useRef(null);
 
   useEffect(() => {
     if (index < 0) return undefined;
@@ -323,78 +341,415 @@ function Lightbox({ index, onClose, onNav }) {
   }, [index, onNav]);
 
   useEffect(() => {
-    if (!mediaRef.current || prefersReducedMotion()) return;
-    gsap.fromTo(mediaRef.current, { opacity: 0, scale: 1.03 }, { opacity: 1, scale: 1, duration: 0.65, ease: 'power3.out' });
+    if (!imgRef.current || prefersReducedMotion()) return;
+    gsap.fromTo(imgRef.current, { opacity: 0, scale: 1.025 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'power3.out' });
   }, [index]);
 
   return (
-    <Modal open={index >= 0} onClose={onClose} labelledBy="lb-title" variant="full" className="lightbox">
+    <Modal open={index >= 0} onClose={onClose} labelledBy="wlb-title" variant="full" className="lightbox wgal-lightbox">
       {item ? (
         <div
           className="lightbox__inner"
           onTouchStart={(e) => {
-            if (e.target.closest('video')) return;
-            touch.current = e.touches[0].clientX;
+            touchRef.current = e.touches[0].clientX;
           }}
           onTouchEnd={(e) => {
-            if (touch.current == null) return;
-            const dx = e.changedTouches[0].clientX - touch.current;
-            if (Math.abs(dx) > 50) onNav(dx < 0 ? 1 : -1);
-            touch.current = null;
+            if (touchRef.current == null) return;
+            const dx = e.changedTouches[0].clientX - touchRef.current;
+            if (Math.abs(dx) > 48) onNav(dx < 0 ? 1 : -1);
+            touchRef.current = null;
           }}
         >
           <div className="lightbox__top">
-            <span className="lightbox__badge">
-              <span className="section-tag__dot" aria-hidden="true" />
-              {item.tag || item.kicker || 'Wild Yala Gallery'}
+            <span className="wgal-lb__counter">
+              <strong>{pad2(index + 1)}</strong> / {pad2(photos.length)}
+              <span className="wgal-lb__cat"> · {item.category}</span>
             </span>
             <CloseButton onClick={onClose} />
           </div>
+
           <figure className="lightbox__figure">
-            {item.type === 'video' ? (
-              <video
-                ref={mediaRef}
-                key={item.src}
-                className="lightbox__video"
-                src={item.src}
-                controls
-                autoPlay
-                playsInline
-                loop
-              />
-            ) : (
-              <img ref={mediaRef} key={item.src} src={item.src} alt={item.caption} width="1280" height="720" style={{ objectFit: 'contain' }} />
-            )}
+            <img
+              ref={imgRef}
+              key={item.id}
+              src={item.src}
+              alt={item.description}
+              style={{ objectFit: 'contain' }}
+            />
             <figcaption>
-              <h3 id="lb-title">{item.title}</h3>
-              <p>{item.caption}</p>
+              <h3 id="wlb-title">{item.title}</h3>
+              <p>{item.description}</p>
             </figcaption>
           </figure>
-          <button type="button" className="icon-btn lightbox__nav lightbox__nav--prev" onClick={() => onNav(-1)} aria-label="Previous item">
+
+          <button type="button" className="icon-btn lightbox__nav lightbox__nav--prev" onClick={() => onNav(-1)} aria-label="Previous photograph">
             <Icon name="chevronLeft" size={22} />
           </button>
-          <button type="button" className="icon-btn lightbox__nav lightbox__nav--next" onClick={() => onNav(1)} aria-label="Next item">
+          <button type="button" className="icon-btn lightbox__nav lightbox__nav--next" onClick={() => onNav(1)} aria-label="Next photograph">
             <Icon name="chevronRight" size={22} />
           </button>
+
           <div className="lightbox__thumbs">
-            {LIGHTBOX_ITEMS.map((l, i) => (
+            {photos.map((p, i) => (
               <button
-                key={l.title}
+                key={p.id}
                 type="button"
-                className={`${i === index ? 'is-active' : ''} ${l.type === 'video' ? 'lightbox__thumb--video' : ''}`}
+                className={i === index ? 'is-active' : ''}
                 onClick={() => onNav(i - index)}
-                aria-label={`Show ${l.title}`}
+                aria-label={`Show ${p.title}`}
               >
-                {l.type === 'video' ? (
-                  <>
-                    <video src={l.thumb} muted playsInline preload="metadata" aria-hidden="true" />
-                    <span className="lightbox__thumb-play" aria-hidden="true">
-                      <Icon name="play" size={12} />
+                <img src={p.thumb} alt="" loading="lazy" width="96" height="54" />
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </Modal>
+  );
+}
+
+/**
+ * Separate Documentary Video Experience — "WILD IN MOTION"
+ * Strictly separated from photography. Loads zero video bytes upfront: displays high-resolution
+ * poster thumbnails and mounts a single video stream only when the visitor plays or opens full screen.
+ */
+function WildInMotion({ videos, modalVideoIdx, onOpenCinema }) {
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [progress, setProgress] = useState(0);
+  const videoRef = useRef(null);
+  const active = videos[activeIdx];
+
+  // Reset inline playback cleanly when switching reels or opening fullscreen cinema
+  useEffect(() => {
+    setIsPlaying(false);
+    setProgress(0);
+  }, [activeIdx]);
+
+  useEffect(() => {
+    if (modalVideoIdx >= 0 && videoRef.current) {
+      videoRef.current.pause();
+      setIsPlaying(false);
+    }
+  }, [modalVideoIdx]);
+
+  // Attach listeners only while inline video is mounted
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!isPlaying || !v) return undefined;
+    v.muted = muted;
+    v.play().catch(() => {});
+
+    const onTime = () => {
+      if (v.duration && Number.isFinite(v.duration)) {
+        setProgress((v.currentTime / v.duration) * 100);
+      }
+    };
+    const onEnded = () => {
+      setIsPlaying(false);
+      setProgress(0);
+    };
+    v.addEventListener('timeupdate', onTime);
+    v.addEventListener('ended', onEnded);
+    return () => {
+      v.removeEventListener('timeupdate', onTime);
+      v.removeEventListener('ended', onEnded);
+    };
+  }, [isPlaying, active.src]);
+
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.muted = muted;
+  }, [muted]);
+
+  const togglePlay = () => {
+    if (!isPlaying) {
+      setIsPlaying(true);
+      return;
+    }
+    const v = videoRef.current;
+    if (!v) return;
+    if (v.paused) v.play().catch(() => {});
+    else {
+      v.pause();
+      setIsPlaying(false);
+    }
+  };
+
+  const onSeek = (e) => {
+    const v = videoRef.current;
+    if (!v || !v.duration) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    v.currentTime = ratio * v.duration;
+    setProgress(ratio * 100);
+  };
+
+  const stepVideo = (delta) => {
+    setActiveIdx((i) => (i + delta + videos.length) % videos.length);
+  };
+
+  const isPortrait = active.orientation === 'portrait';
+
+  return (
+    <div className="wmotion" id="wild-in-motion">
+      <div className="wmotion__header" data-reveal="up">
+        <div className="wmotion__header-copy">
+          <p className="wmotion__eyebrow">
+            <span className="wgal-stage__dot" aria-hidden="true" />
+            {MOTION_INTRO.eyebrow}
+          </p>
+          <h3 className="wmotion__heading">
+            {MOTION_INTRO.headingLead} <em>{MOTION_INTRO.headingAccent}</em>
+          </h3>
+          <p className="wmotion__sub">{MOTION_INTRO.subtitle}</p>
+        </div>
+
+        <div className="wmotion__header-nav">
+          <span className="wmotion__counter">
+            <strong>{pad2(activeIdx + 1)}</strong> / {pad2(videos.length)}
+          </span>
+          <button type="button" className="wgal-stage__arrow" onClick={() => stepVideo(-1)} aria-label="Previous documentary reel">
+            <Icon name="chevronLeft" size={17} />
+          </button>
+          <button type="button" className="wgal-stage__arrow" onClick={() => stepVideo(1)} aria-label="Next documentary reel">
+            <Icon name="chevronRight" size={17} />
+          </button>
+        </div>
+      </div>
+
+      {/* Documentary Screening Theater (Left: Featured Player · Right: Documentary Playlist) */}
+      <div className="wmotion__theater" data-reveal="up">
+        {/* Main Screening Stage */}
+        <article className="wmotion__screen">
+          <div className={`wmotion__viewport ${isPortrait ? 'is-portrait' : 'is-landscape'} ${isPlaying ? 'is-playing' : ''}`}>
+            {/* Subtle blurred ambient cinema fill for portrait wildlife reels */}
+            {isPortrait ? (
+              <img className="wmotion__backdrop" src={active.poster} alt="" aria-hidden="true" loading="lazy" decoding="async" />
+            ) : null}
+
+            {isPlaying ? (
+              <video
+                ref={videoRef}
+                key={active.id}
+                className="wmotion__video"
+                src={active.src}
+                poster={active.poster}
+                muted={muted}
+                playsInline
+                controls={false}
+                onClick={togglePlay}
+                onDoubleClick={() => onOpenCinema(activeIdx)}
+                aria-label={active.title}
+              />
+            ) : (
+              <img
+                key={active.id}
+                className="wmotion__poster"
+                src={active.poster}
+                alt={`${active.title} — ${active.description}`}
+                width={isPortrait ? 576 : 832}
+                height={isPortrait ? 1024 : 464}
+                loading="lazy"
+                decoding="async"
+                onClick={togglePlay}
+              />
+            )}
+
+            <span className="wmotion__vignette" aria-hidden="true" />
+
+            {/* Top Controls */}
+            <div className="wmotion__topbar">
+              <span className="wmotion__chip">
+                <Icon name="film" size={12} />
+                {active.category}
+                {active.duration ? <span className="wmotion__dur"> · {active.duration}</span> : null}
+              </span>
+
+              <div className="wmotion__ctrls">
+                {isPlaying ? (
+                  <button
+                    type="button"
+                    className="wgal-stage__iconbtn"
+                    onClick={() => setMuted((m) => !m)}
+                    aria-label={muted ? 'Unmute video' : 'Mute video'}
+                    title={muted ? 'Sound on' : 'Mute'}
+                  >
+                    <Icon name={muted ? 'volumeOff' : 'volumeOn'} size={15} />
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="wgal-stage__iconbtn"
+                  onClick={() => onOpenCinema(activeIdx)}
+                  aria-label={`Watch ${active.title} full screen`}
+                  title="Full screen cinema"
+                >
+                  <Icon name="expand" size={15} />
+                </button>
+              </div>
+            </div>
+
+            {/* Center Documentary Play Button (visible when paused) */}
+            {!isPlaying ? (
+              <button
+                type="button"
+                className="wmotion__play"
+                onClick={togglePlay}
+                aria-label={`Play ${active.title}`}
+              >
+                <Icon name="play" size={26} />
+              </button>
+            ) : null}
+
+            {/* Interactive Bottom Progress Scrub Bar while Playing */}
+            {isPlaying ? (
+              <div
+                className="wmotion__seek"
+                onClick={onSeek}
+                role="slider"
+                aria-label="Video playback progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(progress)}
+                tabIndex={-1}
+              >
+                <span style={{ width: `${progress}%` }} />
+              </div>
+            ) : null}
+          </div>
+
+          {/* Documentary Caption & Action Bar */}
+          <div className="wmotion__caption">
+            <div className="wmotion__cap-text" key={active.id}>
+              <p className="wmotion__loc">
+                <Icon name="pin" size={13} /> {active.location}
+              </p>
+              <h4 className="wmotion__title">{active.title}</h4>
+              <p className="wmotion__desc">{active.description}</p>
+            </div>
+
+            <div className="wmotion__cap-actions">
+              <button type="button" className="btn btn--primary" onClick={togglePlay}>
+                <Icon name={isPlaying ? 'pause' : 'play'} size={14} />
+                <span className="btn__label">{isPlaying ? 'Pause' : 'Play Reel'}</span>
+              </button>
+              <button type="button" className="btn btn--ghost" onClick={() => onOpenCinema(activeIdx)}>
+                <Icon name="expand" size={15} />
+                <span className="btn__label">Full Screen</span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        {/* Documentary Chapter List (Poster Thumbnails Only — Zero Preloaded Video Streams) */}
+        <aside className="wmotion__playlist" aria-label="Wildlife documentary reels">
+          <div className="wmotion__playlist-head">
+            <span>All Wildlife Reels</span>
+            <span>{pad2(videos.length)} Films</span>
+          </div>
+
+          <div className="wmotion__list" role="tablist" aria-label="Select wildlife video">
+            {videos.map((vid, idx) => {
+              const isSelected = idx === activeIdx;
+              return (
+                <button
+                  key={vid.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  className={`wmotion__item ${isSelected ? 'is-active' : ''}`}
+                  onClick={() => setActiveIdx(idx)}
+                >
+                  <span className="wmotion__thumb">
+                    <img src={vid.poster} alt="" width="112" height="64" loading="lazy" decoding="async" />
+                    <span className="wmotion__thumb-play" aria-hidden="true">
+                      <Icon name="play" size={11} />
                     </span>
-                  </>
-                ) : (
-                  <img src={l.thumb} alt="" loading="lazy" width="96" height="54" />
-                )}
+                    <span className="wmotion__thumb-dur">{vid.duration}</span>
+                  </span>
+
+                  <span className="wmotion__item-copy">
+                    <span className="wmotion__item-cat">
+                      {pad2(idx + 1)} · {vid.category}
+                    </span>
+                    <strong className="wmotion__item-title">{vid.title}</strong>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/** Full-Screen Documentary Video Cinema Modal (starts muted by default; native controls available). */
+function VideoCinemaModal({ videos, index, onClose, onNav }) {
+  const item = index >= 0 ? videos[index] : null;
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    if (index < 0) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'ArrowRight') onNav(1);
+      if (e.key === 'ArrowLeft') onNav(-1);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [index, onNav]);
+
+  return (
+    <Modal open={index >= 0} onClose={onClose} labelledBy="wvc-title" variant="full" className="lightbox wgal-cinema-modal">
+      {item ? (
+        <div className="lightbox__inner">
+          <div className="lightbox__top">
+            <span className="wgal-lb__counter">
+              <strong>{pad2(index + 1)}</strong> / {pad2(videos.length)}
+              <span className="wgal-lb__cat"> · {item.category}</span>
+            </span>
+            <CloseButton onClick={onClose} />
+          </div>
+
+          <figure className="lightbox__figure">
+            <video
+              ref={videoRef}
+              key={item.id}
+              className={`lightbox__video ${item.orientation === 'portrait' ? 'lightbox__video--portrait' : ''}`}
+              src={item.src}
+              poster={item.poster}
+              controls
+              autoPlay
+              muted
+              playsInline
+            />
+            <figcaption>
+              <h3 id="wvc-title">{item.title}</h3>
+              <p>{item.description}</p>
+            </figcaption>
+          </figure>
+
+          <button type="button" className="icon-btn lightbox__nav lightbox__nav--prev" onClick={() => onNav(-1)} aria-label="Previous documentary video">
+            <Icon name="chevronLeft" size={22} />
+          </button>
+          <button type="button" className="icon-btn lightbox__nav lightbox__nav--next" onClick={() => onNav(1)} aria-label="Next documentary video">
+            <Icon name="chevronRight" size={22} />
+          </button>
+
+          <div className="lightbox__thumbs">
+            {videos.map((v, i) => (
+              <button
+                key={v.id}
+                type="button"
+                className={i === index ? 'is-active' : ''}
+                onClick={() => onNav(i - index)}
+                aria-label={`Play ${v.title}`}
+              >
+                <img src={v.poster} alt="" loading="lazy" width="96" height="54" />
+                <span className="lightbox__thumb-play" aria-hidden="true">
+                  <Icon name="play" size={11} />
+                </span>
               </button>
             ))}
           </div>
@@ -405,104 +760,93 @@ function Lightbox({ index, onClose, onNav }) {
 }
 
 export default function Gallery() {
-  const [lb, setLb] = useState(-1);
-  const [filmSoundOn, setFilmSoundOn] = useState(false);
-  const sectionRef = useRef(null);
-  const nav = useCallback((d) => setLb((i) => (i + d + LIGHTBOX_ITEMS.length) % LIGHTBOX_ITEMS.length), []);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [exploreOpen, setExploreOpen] = useState(false);
+  const [photoLb, setPhotoLb] = useState(-1);
+  const [videoCinema, setVideoCinema] = useState(-1);
 
-  // Subtle vertical inner-image parallax
-  useEffect(() => {
-    if (prefersReducedMotion()) return undefined;
-    const ctx = gsap.context(() => {
-      sectionRef.current.querySelectorAll('[data-parallax]').forEach((el) => {
-        gsap.fromTo(
-          el,
-          { yPercent: -5 },
-          { yPercent: 5, ease: 'none', scrollTrigger: { trigger: el.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } }
-        );
-      });
-    }, sectionRef);
-    return () => ctx.revert();
+  const stepSlide = useCallback((delta) => {
+    setActiveSlide((i) => (i + delta + GALLERY_PHOTOS.length) % GALLERY_PHOTOS.length);
   }, []);
 
-  const topRow = GALLERY.slice(0, 3);
-  const bottomRow = GALLERY.slice(3, 6);
+  const navPhotoLb = useCallback((delta) => {
+    setPhotoLb((i) => (i + delta + GALLERY_PHOTOS.length) % GALLERY_PHOTOS.length);
+  }, []);
+
+  const navVideoCinema = useCallback((delta) => {
+    setVideoCinema((i) => (i + delta + GALLERY_VIDEOS.length) % GALLERY_VIDEOS.length);
+  }, []);
+
+  const openPhotoFromCollection = (idx) => {
+    setExploreOpen(false);
+    setActiveSlide(idx);
+    setPhotoLb(idx);
+  };
 
   return (
-    <section id="gallery" className="section gallery" ref={sectionRef} aria-labelledby="gallery-title">
-      <div className="gallery__ambient" aria-hidden="true" />
+    <section id="gallery" className="section wgal" aria-labelledby="gallery-title">
+      <div className="wgal__ambient" aria-hidden="true" />
+
+      {/* 1. Editorial Section Introduction */}
       <div className="container">
-        <SectionTag>Gallery</SectionTag>
-        <div className="gallery__head">
-          <div>
-            <Heading id="gallery-title">
-              Moments from the <em>Wild</em>
-            </Heading>
-            <p className="lede" data-reveal="up">
-              Real safaris inside Yala National Park — rare leopard sightings, our private Land Cruiser 79, and guests who explored with us.
-            </p>
-          </div>
-          <button type="button" className="btn btn--ghost" onClick={() => setLb(0)} data-reveal="fade">
-            <span className="btn__label">View Full Screen</span>
-            <Icon name="expand" size={18} className="btn__icon" />
-          </button>
-        </div>
+        <header className="wgal__intro">
+          <SectionTag>{GALLERY_INTRO.eyebrow}</SectionTag>
+          <Heading id="gallery-title" className="wgal__heading">
+            {GALLERY_INTRO.headingLead} <em>{GALLERY_INTRO.headingAccent}</em>
+          </Heading>
+          <p className="wgal__quote" data-reveal="up">
+            {GALLERY_INTRO.quote}
+          </p>
+        </header>
+      </div>
 
-        {/* Split Luxury Cinema Showcase */}
-        <FeaturedCinema
-          item={GALLERY_FEATURE.video}
-          onOpen={() => setLb(0)}
-          pausedExternal={lb >= 0}
-          muted={!filmSoundOn}
-          onToggleMute={(on) => setFilmSoundOn(on)}
+      {/* 2. Immersive 90%-Width Cinematic Wildlife Photography Slider */}
+      <div className="wgal__bleed" data-reveal="up">
+        <PhotoShowcase
+          photos={GALLERY_PHOTOS}
+          activeIdx={activeSlide}
+          onSelect={setActiveSlide}
+          onStep={stepSlide}
+          onOpenExplore={() => setExploreOpen(true)}
+          onOpenLightbox={(idx) => setPhotoLb(idx)}
+          modalOpen={exploreOpen || photoLb >= 0 || videoCinema >= 0}
         />
+      </div>
 
-        {/* Editorial Hairline Divider (no numbers) */}
-        <div className="gal__divider" data-reveal="up">
-          <span className="eyebrow">Curated Field Moments</span>
-          <span className="gal__divider-line" aria-hidden="true" />
-          <span className="gal__divider-note">Captured inside Yala National Park</span>
-        </div>
-
-        {/* Asymmetric Luxury Magazine Mosaic */}
-        <div className="gmosaic">
-          <div className="gmosaic__row gmosaic__row--lead">
-            {topRow.map((item, i) => (
-              <GalleryCard key={item.title} item={item} index={i} onOpen={setLb} />
-            ))}
-          </div>
-          <div className="gmosaic__row gmosaic__row--tail">
-            {bottomRow.map((item, i) => (
-              <GalleryCard key={item.title} item={item} index={i + 3} onOpen={setLb} />
-            ))}
-          </div>
-        </div>
-
-        {/* Sleek Full-Width Editorial Callout Banner */}
-        <div className="gal-cta glass" data-reveal="up">
-          <div className="gal-cta__glow" aria-hidden="true" />
-          <div className="gal-cta__copy">
-            <p className="eyebrow">Your Turn in the Wild</p>
-            <p className="gal-cta__title">
-              Create your own moments in the <em>wild heart</em> of Yala.
-            </p>
-          </div>
-          <a
-            className="btn btn--primary btn--glow"
-            href="#packages"
-            onClick={(e) => {
-              e.preventDefault();
-              scrollToSection('packages');
-            }}
-          >
-            <span className="btn__label">Plan My Safari</span>
-            <Icon name="arrowUpRight" size={18} className="btn__icon" />
-          </a>
-        </div>
+      {/* 3. Separate Documentary Video Showcase ("WILD IN MOTION") + Preserved Guest Photo Bar */}
+      <div className="container">
+        <WildInMotion
+          videos={GALLERY_VIDEOS}
+          modalVideoIdx={videoCinema}
+          onOpenCinema={(idx) => setVideoCinema(idx)}
+        />
 
         <GuestMoments />
       </div>
-      <Lightbox index={lb} onClose={() => setLb(-1)} onNav={nav} />
+
+      {/* 4. Full-Screen Editorial Photography Collection (EXPLORE ALL) */}
+      <ExploreAllModal
+        open={exploreOpen}
+        photos={GALLERY_PHOTOS}
+        onClose={() => setExploreOpen(false)}
+        onSelectPhoto={openPhotoFromCollection}
+      />
+
+      {/* 5. Full-Screen Photo Lightbox */}
+      <PhotoLightbox
+        photos={GALLERY_PHOTOS}
+        index={photoLb}
+        onClose={() => setPhotoLb(-1)}
+        onNav={navPhotoLb}
+      />
+
+      {/* 6. Full-Screen Documentary Video Cinema Modal */}
+      <VideoCinemaModal
+        videos={GALLERY_VIDEOS}
+        index={videoCinema}
+        onClose={() => setVideoCinema(-1)}
+        onNav={navVideoCinema}
+      />
     </section>
   );
 }

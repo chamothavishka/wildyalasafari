@@ -1,0 +1,11 @@
+# Wild Yala Safari — robots.txt
+# Canonical domain: https://www.wildyalasafari.com/
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /reset-password
+Disallow: /login
+Disallow: /login.html
+
+Sitemap: https://www.wildyalasafari.com/sitemap.xml

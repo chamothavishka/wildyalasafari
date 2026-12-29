@@ -59,13 +59,17 @@ export default function SignatureCollection() {
   const { active, stack } = state;
   const tour = TOURS[active];
 
-  // Pre-decode helper keeping Image refs alive so browser bitmaps stay hot for zero-stutter crossfades
+  // Pre-decode helper keeping viewport-appropriate Image bitmaps hot for zero-stutter crossfades
   const preloadTour = useCallback((idx) => {
     if (decodedCacheRef.current.has(idx)) return Promise.resolve();
     return new Promise((resolve) => {
       const img = new Image();
       img.decoding = 'async';
-      img.src = TOURS[idx].image;
+      const baseSrc = TOURS[idx].image;
+      const mobileSrc = baseSrc.replace(/\.jpg$/i, '-960.jpg');
+      img.sizes = '100vw';
+      img.srcset = `${mobileSrc} 960w, ${baseSrc} 1800w`;
+      img.src = baseSrc;
       const done = () => {
         decodedCacheRef.current.set(idx, img);
         resolve();
@@ -192,9 +196,9 @@ export default function SignatureCollection() {
                     <span className="sig__circle">
                       <img
                         src={item.thumb}
-                        alt={`${item.shortTitle} — ${item.title}`}
+                        alt={`${item.shortTitle} — ${item.title} in Yala National Park, Sri Lanka`}
                         width="520"
-                        height="520"
+                        height="346"
                         loading="lazy"
                         decoding="async"
                         style={{ objectPosition: item.thumbPos }}
@@ -232,10 +236,12 @@ export default function SignatureCollection() {
                     <img
                       className="sig__photo"
                       src={item.image}
-                      alt={`${item.title} — ${item.subtitle}`}
+                      srcSet={`${item.image.replace(/\.jpg$/i, '-960.jpg')} 960w, ${item.image} 1800w`}
+                      sizes="100vw"
+                      alt={`${item.title} — ${item.subtitle} | Wild Yala Safari`}
                       width="1800"
-                      height="1200"
-                      loading="eager"
+                      height="1199"
+                      loading="lazy"
                       decoding="async"
                       onLoad={
                         layer.initial

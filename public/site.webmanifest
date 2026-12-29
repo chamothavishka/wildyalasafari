@@ -1,0 +1,27 @@
+{
+  "name": "Wild Yala Safari — Yala National Park Jeep Safaris",
+  "short_name": "Wild Yala Safari",
+  "description": "Private 4x4 Toyota Hilux and Land Cruiser safari tours in Yala National Park, Sri Lanka.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0c0906",
+  "theme_color": "#0c0906",
+  "icons": [
+    {
+      "src": "/brand/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/logo.png",
+      "sizes": "1024x885",
+      "type": "image/png"
+    }
+  ]
+}

@@ -60,6 +60,29 @@ export function fetchBookingStatus(ref) {
   return request(`/api/bookings/${encodeURIComponent(ref)}/status`);
 }
 
+/**
+ * Retrieve live Google Business Profile rating and verified guest reviews via our backend proxy.
+ * Never fabricates ratings or reviews if the backend or Google Places API credentials are absent.
+ */
+export async function fetchGoogleReviews() {
+  try {
+    return await request('/api/reviews/google');
+  } catch {
+    return {
+      configured: false,
+      unavailable: true,
+      offline: true,
+      missing: ['GOOGLE_PLACES_API_KEY', 'GOOGLE_PLACE_ID'],
+      rating: null,
+      totalReviews: null,
+      reviews: [],
+      profileUrl: '',
+      writeReviewUrl: '',
+      attribution: 'Powered by Google',
+    };
+  }
+}
+
 /** A random key so that a double click / retry of the same checkout never creates two bookings. */
 export function newIdempotencyKey() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID().replace(/-/g, '') + 'wys';

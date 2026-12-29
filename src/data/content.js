@@ -205,10 +205,10 @@ export const HERO_SLIDES = [
 ];
 
 export const ABOUT = {
-  lead: 'Wild Yala Safari offers private 4x4 jeep safaris through Yala National Park — Sri Lanka’s most celebrated wilderness and home of the elusive Sri Lankan leopard.',
+  lead: 'Wild Yala Safari offers private 4x4 Toyota Hilux and Land Cruiser jeep safaris through Yala National Park — Sri Lanka’s most celebrated wilderness and home of the elusive Sri Lankan leopard.',
   paragraphs: [
-    'Every safari is led by experienced local guides who know the rhythms of the park — where elephants gather at the waterholes, where sloth bears forage at dusk and where a leopard may rest in the shade of a rocky outcrop.',
-    'We keep groups small and private, so you can travel at your own pace, stop for every sighting and enjoy the wilderness in comfort. From early-morning departures to golden-hour drives, our focus is simple: a safe, respectful and unforgettable connection with Sri Lanka’s wildlife.',
+    'Based near Tissamaharama, every Yala safari tour is led by experienced local trackers who know the rhythms of the park — where Asian elephants gather at the waterholes, where sloth bears forage at dusk, and where a leopard may rest in the shade of a rocky outcrop.',
+    'Whether you are travelling to Yala from Ella, Colombo, or the southern coast, we keep every jeep private so international and local guests can explore at their own pace — across Yala National Park as well as neighbouring Lunugamvehera, Kumana, and Bundala.',
   ],
   pillars: [
     { icon: 'shield', title: 'Safety First', text: 'Well-maintained 4x4 jeeps, careful driving and park-approved practices on every drive.' },
@@ -347,15 +347,6 @@ export const GALLERY = [
     pos: '50% 24%',
   },
   {
-    src: './media/moment-eye.webp',
-    thumb: './media/moment-eye-sm.webp',
-    title: 'Guided by Locals',
-    tag: 'Expert Trackers',
-    caption: 'Warm Sri Lankan hospitality paired with decades of tracking Yala’s wildlife.',
-    slot: 'portrait-b',
-    pos: '50% 28%',
-  },
-  {
     src: './media/moment-chase.webp',
     thumb: './media/moment-chase-sm.webp',
     title: 'Private 4x4 Safari Drive',
@@ -383,15 +374,6 @@ export const GALLERY = [
     pos: '50% 20%',
   },
 ];
-
-/**
- * Guest reviews. Add genuine reviews here and they replace the placeholder
- * slots automatically, e.g.
- * { name: 'Jane D.', role: 'Wildlife Photographer', country: 'United Kingdom', rating: 5, safari: 'Morning Safari', date: 'March 2026', text: '…', photo: './media/reviews/jane.webp' }
- * `role` and `photo` are optional (no photo shows the first letter of the name). Only use a photo the guest
- * sent you and agreed to have shown; put the file in public/media/reviews/.
- */
-export const REVIEWS = [];
 
 export const CONTACT_COPY = {
   interests: ['Morning Safari', 'Evening Safari', 'Full Day Safari', 'Not sure yet'],

@@ -15,7 +15,7 @@ function AnimalCard({ animal, index, hidden }) {
         <span className="animal__num">{String(index + 1).padStart(2, '0')}</span>
         <div className={`animal__visual ${animal.fit === 'contain' ? 'is-contain' : ''}`} style={animal.fit === 'contain' ? { '--photo': `url(${animal.image})` } : undefined}>
           {animal.image ? (
-            <img src={animal.image} alt={hidden ? '' : animal.name} loading="lazy" decoding="async" width="640" height="800" style={{ objectPosition: animal.focus || '50% 30%' }} />
+            <img src={animal.image} alt={hidden ? '' : `${animal.name} in Yala National Park, Sri Lanka`} loading="lazy" decoding="async" width="640" height="800" style={{ objectPosition: animal.focus || '50% 30%' }} />
           ) : (
             <span className="animal__mark" aria-hidden="true">
               <Icon name={TYPE_ICON[animal.type]} size={88} strokeWidth={1.1} />
@@ -142,7 +142,7 @@ export default function Wildlife() {
   return (
     <div className="wildlife" aria-labelledby="wildlife-title">
       <div className="container wildlife__head">
-        <Heading id="wildlife-title" as="h3" className="wildlife__title">
+        <Heading id="wildlife-title" as="h2" className="wildlife__title">
           Explore the <em>Wildlife</em> of Yala
         </Heading>
         <div className="wildlife__side" data-reveal="fade">

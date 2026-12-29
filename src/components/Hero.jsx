@@ -62,13 +62,17 @@ export default function Hero() {
     return () => clearTimeout(fallback);
   }, [markReady]);
 
-  // Pre-decode helper: keeps decoded Image references cached so transitions never stutter or flash
+  // Pre-decode helper: keeps decoded Image references cached at the viewport-appropriate resolution
   const preloadSlide = useCallback((idx) => {
     if (decodedCacheRef.current.has(idx)) return Promise.resolve();
     return new Promise((resolve) => {
       const img = new Image();
       img.decoding = 'async';
-      img.src = HERO_SLIDES[idx].image;
+      const baseSrc = HERO_SLIDES[idx].image;
+      const mobileSrc = baseSrc.replace(/\.jpg$/i, '-960.jpg');
+      img.sizes = '100vw';
+      img.srcset = `${mobileSrc} 960w, ${baseSrc} 2048w`;
+      img.src = baseSrc;
       const done = () => {
         decodedCacheRef.current.set(idx, img);
         resolve();
@@ -265,9 +269,15 @@ export default function Hero() {
                   ref={layer.initial && layer.idx === 0 ? firstImgRef : undefined}
                   className="hero__img"
                   src={slide.image}
-                  alt={`${slide.wildlife} — ${slide.title} in Yala National Park`}
+                  srcSet={`${slide.image.replace(/\.jpg$/i, '-960.jpg')} 960w, ${slide.image} 2048w`}
+                  sizes="100vw"
+                  alt={
+                    layer.idx === 0
+                      ? 'Wild Sri Lankan leopards resting on granite rock in Yala National Park — Wild Yala Safari'
+                      : `${slide.wildlife} — ${slide.title} in Yala National Park, Sri Lanka`
+                  }
                   width="2048"
-                  height="1365"
+                  height="1364"
                   loading="eager"
                   decoding={layer.initial ? 'sync' : 'async'}
                   fetchPriority={layer.initial ? 'high' : 'auto'}

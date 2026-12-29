@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
+  <url>
+    <loc>https://www.wildyalasafari.com/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/hero/slide-01.jpg</image:loc>
+      <image:title>Sri Lankan Leopard in Yala National Park — Wild Yala Safari</image:title>
+      <image:caption>Wild Sri Lankan leopard resting on granite rock inside Yala National Park, Sri Lanka.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/hero/slide-03.jpg</image:loc>
+      <image:title>Wild Sri Lankan Tusker Elephant in Yala National Park</image:title>
+      <image:caption>Asian elephant tusker leading its herd through the dry monsoon forest of Yala, Sri Lanka.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/signature/s1.jpg</image:loc>
+      <image:title>Leopard Quest — Private Yala Leopard Safari</image:title>
+      <image:caption>Full-day Sri Lankan leopard tracking experience in Yala National Park with Wild Yala Safari.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/pkg-morning.webp</image:loc>
+      <image:title>Yala Morning Safari Package — Sunrise Private Jeep Tour</image:title>
+      <image:caption>Early morning 4x4 safari drive in Yala National Park from 5:30 AM to 10:30 AM.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/pkg-evening.webp</image:loc>
+      <image:title>Yala Evening Safari Package — Golden Hour Wildlife Tour</image:title>
+      <image:caption>Afternoon and golden-hour private jeep safari in Yala National Park from 1:00 PM to 6:00 PM.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/pkg-fullday.webp</image:loc>
+      <image:title>Yala Full-Day Safari Package — Complete Wilderness Exploration</image:title>
+      <image:caption>Full-day private 4x4 jeep safari through Yala National Park from 5:30 AM to 5:30 PM with lunch included.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/vehicles/hilux/015.jpg</image:loc>
+      <image:title>Toyota Hilux Private 4x4 Safari Jeep — Wild Yala Safari</image:title>
+      <image:caption>Six-seat open-deck Toyota Hilux 4x4 safari jeep operated by Wild Yala Safari in Yala National Park.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/vehicles/cruiser/009.jpg</image:loc>
+      <image:title>Toyota Land Cruiser 4x4 Safari Jeep — Wild Yala Safari</image:title>
+      <image:caption>Six-seat Toyota Land Cruiser 4x4 safari jeep with elevated wildlife viewing deck in Yala, Sri Lanka.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/gallery/yala-leopard-stream.jpg</image:loc>
+      <image:title>The Silent Hunter — Yala Wildlife Photography</image:title>
+      <image:caption>Wild Sri Lankan leopard resting along a green forest stream inside Yala National Park.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.wildyalasafari.com/booking</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/og-yala-safari.jpg</image:loc>
+      <image:title>Book Your Yala Safari Jeep Inquiry — Wild Yala Safari</image:title>
+      <image:caption>Submit an inquiry for Morning, Evening, or Full-Day private 4x4 jeep safaris in Yala National Park, Sri Lanka.</image:caption>
+    </image:image>
+  </url>
+</urlset>

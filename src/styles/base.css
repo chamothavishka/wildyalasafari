@@ -51,6 +51,7 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   background: var(--bg);
+  overflow-x: clip;
   scroll-padding-top: calc(var(--nav-h) + 12px);
 }
 
@@ -239,9 +240,15 @@ fieldset {
   padding: 0 var(--gutter);
 }
 
+@media (min-width: 1920px) {
+  .container {
+    max-width: 1440px;
+  }
+}
+
 .section {
   position: relative;
-  padding: clamp(80px, 9vw, 128px) 0;
+  padding: clamp(56px, 8.5vw, 128px) 0;
   overflow-x: clip;
 }
 
@@ -249,11 +256,12 @@ fieldset {
 .heading {
   font-family: var(--f-display);
   font-weight: 700;
-  font-size: clamp(1.9rem, 3.6vw, 3.25rem);
+  font-size: clamp(1.65rem, 3.6vw, 3.25rem);
   line-height: 1.1;
   letter-spacing: -0.025em;
   color: var(--text);
   text-wrap: balance;
+  overflow-wrap: break-word;
 }
 
 .heading em,
@@ -981,6 +989,24 @@ textarea.field__input {
 
 .rate__star.is-on svg {
   fill: var(--orange);
+}
+
+@media (max-width: 375px) {
+  :root {
+    --gutter: 14px;
+  }
+
+  .btn {
+    padding: 0 16px;
+    font-size: 11px;
+    letter-spacing: 0.11em;
+  }
+
+  .section-tag {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    padding: 6px 12px;
+  }
 }
 
 /* ---------- Reduced motion ---------- */

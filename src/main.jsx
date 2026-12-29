@@ -2,8 +2,10 @@ import { StrictMode, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/index.css';
 import { flagLowPower } from './lib/env.js';
+import { initAnalytics } from './lib/analytics.js';
 
 flagLowPower();
+initAnalytics();
 import Navbar from './components/Navbar.jsx';
 import Hero from './components/Hero.jsx';
 import About from './components/About.jsx';
