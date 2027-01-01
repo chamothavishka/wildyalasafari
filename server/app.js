@@ -69,6 +69,14 @@ export function createApp(config) {
   const canonicalizePath = (pathname) => {
     if (pathname === '/index.html') return '/';
     if (pathname === '/booking.html' || pathname === '/booking/') return '/booking';
+    if (pathname === '/blog.html' || pathname === '/blog/') return '/blog';
+    if (pathname.startsWith('/blog/')) {
+      const slug = pathname
+        .slice('/blog/'.length)
+        .replace(/\.html$/i, '')
+        .replace(/\/+$/, '');
+      if (slug && !slug.includes('/')) return `/blog/${slug}`;
+    }
     return pathname;
   };
   app.use((req, res, next) => {
@@ -135,6 +143,14 @@ export function createApp(config) {
 
   // ---- the website (built by `npm run build`)
   if (fs.existsSync(path.join(DIST_DIR, 'index.html'))) {
+    // Serve /blog directly from dist/blog.html BEFORE express.static so the existing dist/blog/
+    // directory never triggers serve-static's directory 301 redirect to /blog/.
+    const blogIndexHtml = path.join(DIST_DIR, 'blog.html');
+    app.get('/blog', (req, res, next) => {
+      if (!fs.existsSync(blogIndexHtml)) return next();
+      res.setHeader('Cache-Control', 'no-cache');
+      return res.sendFile(blogIndexHtml);
+    });
     app.use(
       express.static(DIST_DIR, {
         extensions: ['html'],

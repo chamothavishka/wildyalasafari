@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SIGNATURE_COLLECTION, mailtoLink, whatsappLink } from '../data/content.js';
+import { trackPackageView } from '../lib/analytics.js';
 import { SectionTag, Heading } from './ui.jsx';
 import Icon from './Icon.jsx';
 
@@ -55,9 +56,26 @@ export default function SignatureCollection() {
   const decodedCacheRef = useRef(new Map());
   const cardRefs = useRef([]);
   const inquiryRef = useRef(null);
+  const sectionRef = useRef(null);
 
   const { active, stack } = state;
   const tour = TOURS[active];
+
+  const trackTourView = useCallback((idx) => {
+    const t = TOURS[idx];
+    if (!t) return;
+    const usdPrice = Number(String(t.price || '').replace(/[^0-9.]/g, ''));
+    trackPackageView(
+      {
+        id: t.id,
+        name: `${t.shortTitle} — ${t.title}`,
+        category: 'Signature Collection',
+        price: usdPrice,
+        currency: 'USD',
+      },
+      'signature'
+    );
+  }, []);
 
   // Pre-decode helper keeping viewport-appropriate Image bitmaps hot for zero-stutter crossfades
   const preloadTour = useCallback((idx) => {
@@ -65,8 +83,8 @@ export default function SignatureCollection() {
     return new Promise((resolve) => {
       const img = new Image();
       img.decoding = 'async';
-      const baseSrc = TOURS[idx].image;
-      const mobileSrc = baseSrc.replace(/\.jpg$/i, '-960.jpg');
+      const baseSrc = TOURS[idx].image.replace(/\.jpg$/i, '.webp');
+      const mobileSrc = TOURS[idx].image.replace(/\.jpg$/i, '-960.webp');
       img.sizes = '100vw';
       img.srcset = `${mobileSrc} 960w, ${baseSrc} 1800w`;
       img.src = baseSrc;
@@ -82,21 +100,43 @@ export default function SignatureCollection() {
     });
   }, []);
 
-  // Calmly pre-decode all 6 optimized photos (~300 KB each) once section mounts so every click is instant
+  // Warm-decode all 6 optimized photos only when the section approaches the viewport (protects initial LCP)
   useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      const timer = setTimeout(() => TOURS.forEach((_, idx) => preloadTour(idx)), 1200);
+      return () => clearTimeout(timer);
+    }
     let cancelled = false;
+    let timer = null;
+    let io = null;
     const warm = () => {
-      TOURS.forEach((_, idx) => {
-        if (!cancelled) preloadTour(idx);
-      });
+      if (cancelled) return;
+      timer = setTimeout(() => {
+        if (cancelled) return;
+        TOURS.forEach((_, idx) => {
+          if (!cancelled) preloadTour(idx);
+        });
+      }, 400);
+      if (io) io.disconnect();
     };
-    const timer = setTimeout(warm, 600);
+    io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          warm();
+          trackTourView(activeRef.current);
+        }
+      },
+      { rootMargin: '400px 0px' }
+    );
+    io.observe(el);
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      if (io) io.disconnect();
+      if (timer) clearTimeout(timer);
       clearTimeout(pruneTimerRef.current);
     };
-  }, [preloadTour]);
+  }, [preloadTour, trackTourView]);
 
   const commitTour = useCallback((normalized) => {
     if (activeRef.current === normalized) return;
@@ -120,6 +160,7 @@ export default function SignatureCollection() {
   const selectTour = useCallback(
     (idx) => {
       const normalized = ((idx % TOTAL) + TOTAL) % TOTAL;
+      trackTourView(normalized);
       if (normalized === activeRef.current) return;
       pendingTargetRef.current = normalized;
 
@@ -137,7 +178,7 @@ export default function SignatureCollection() {
         });
       }
     },
-    [commitTour, preloadTour]
+    [commitTour, preloadTour, trackTourView]
   );
 
   const onSelectorKeyDown = (e) => {
@@ -158,7 +199,7 @@ export default function SignatureCollection() {
   };
 
   return (
-    <section id="signature" className="section sig" aria-labelledby="signature-title">
+    <section id="signature" className="section sig" ref={sectionRef} aria-labelledby="signature-title">
       <div className="sig__ambient" aria-hidden="true" />
 
       {/* Top Editorial Intro + All 6 Compact Circular Tour Cards */}
@@ -196,6 +237,7 @@ export default function SignatureCollection() {
                     <span className="sig__circle">
                       <img
                         src={item.thumb}
+                        srcSet={item.thumb.replace(/\.jpg$/i, '.webp')}
                         alt={`${item.shortTitle} — ${item.title} in Yala National Park, Sri Lanka`}
                         width="520"
                         height="346"
@@ -236,7 +278,7 @@ export default function SignatureCollection() {
                     <img
                       className="sig__photo"
                       src={item.image}
-                      srcSet={`${item.image.replace(/\.jpg$/i, '-960.jpg')} 960w, ${item.image} 1800w`}
+                      srcSet={`${item.image.replace(/\.jpg$/i, '-960.webp')} 960w, ${item.image.replace(/\.jpg$/i, '.webp')} 1800w`}
                       sizes="100vw"
                       alt={`${item.title} — ${item.subtitle} | Wild Yala Safari`}
                       width="1800"

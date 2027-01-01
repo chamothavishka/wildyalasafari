@@ -2,7 +2,7 @@ import { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/index.css';
 import { flagLowPower } from './lib/env.js';
-import { initAnalytics } from './lib/analytics.js';
+import { initAnalytics, trackEnquirySubmit, trackPackageView } from './lib/analytics.js';
 
 flagLowPower();
 initAnalytics();
@@ -16,7 +16,7 @@ import DatePicker, { toISO, formatLong } from './components/booking/DatePicker.j
 import BookingSummary from './components/booking/BookingSummary.jsx';
 import { playArrival } from './components/BookingTransition.jsx';
 import { loadSelection, saveSelection } from './lib/bookingState.js';
-import { calculatePrice, JEEPS, MAX_GROUP, MAX_PER_JEEP, PRICING_NOTE } from './lib/pricing.js';
+import { calculatePrice, startingPrice, JEEPS, MAX_GROUP, MAX_PER_JEEP, PRICING_NOTE } from './lib/pricing.js';
 import { convertFromLKR, formatLKR, formatNumber, getCurrency } from './lib/currency.js';
 import { PACKAGES, PACKAGE_MAP, whatsappLink, mailtoLink } from './data/content.js';
 import { sendInquiry } from './lib/api.js';
@@ -153,6 +153,12 @@ function BookingApp() {
   };
 
   const setSelKey = (k) => (v) => {
+    if (k === 'safariId') {
+      trackPackageView(
+        { id: v, name: PACKAGE_MAP[v]?.name || v, category: 'Booking Inquiry Packages', price: startingPrice(v), currency: 'LKR' },
+        'booking_page'
+      );
+    }
     setSel((s) => ({ ...s, [k]: v }));
     if (submitted) setSubmitted(false);
   };
@@ -193,6 +199,7 @@ function BookingApp() {
   const onSubmitInquiry = async (e) => {
     if (e) e.preventDefault();
     if (submitting || !checkForm()) return;
+    trackEnquirySubmit({ method: 'form', formLocation: 'booking_page', packageId: sel.safariId });
     setSubmitting(true);
     const ok = await recordInquiry(sel, form, 'form');
     setSavedToServer(ok);
@@ -244,7 +251,7 @@ function BookingApp() {
                 </figure>
               </div>
             </div>
-            <a className="back-link" href="./index.html#packages">
+            <a className="back-link" href="/#packages">
               <Icon name="arrowLeft" size={16} /> Back to Safari Packages
             </a>
             <p className="eyebrow">Wild Yala Safari · Safari Inquiry</p>

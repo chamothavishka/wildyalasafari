@@ -65,4 +65,95 @@
       <image:caption>Submit an inquiry for Morning, Evening, or Full-Day private 4x4 jeep safaris in Yala National Park, Sri Lanka.</image:caption>
     </image:image>
   </url>
+  <url>
+    <loc>https://www.wildyalasafari.com/blog</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/og-yala-safari.jpg</image:loc>
+      <image:title>Wild Yala Safari Blog — Yala Safari Sri Lanka Guides</image:title>
+      <image:caption>Original safari guides on Yala National Park wildlife, private jeep packages, timings and travel planning.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.wildyalasafari.com/blog/ultimate-guide-yala-national-park-safari</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/hero/slide-11.jpg</image:loc>
+      <image:title>The Complete Guide to a Yala National Park Safari in Sri Lanka</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.wildyalasafari.com/blog/best-time-to-see-leopards-in-yala</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/hero/slide-07.jpg</image:loc>
+      <image:title>Best Time to See Leopards in Yala: Hours, Seasons and Honest Expectations</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.wildyalasafari.com/blog/animals-you-can-see-in-yala-national-park</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/hero/slide-03.jpg</image:loc>
+      <image:title>Animals You Can See in Yala National Park on Safari</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.wildyalasafari.com/blog/yala-safari-guide-for-international-tourists</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/hero/slide-06.jpg</image:loc>
+      <image:title>Yala Safari Guide for International Tourists: Travel, Prices and Booking</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.wildyalasafari.com/blog/morning-vs-evening-safari-yala</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/hero/slide-01.jpg</image:loc>
+      <image:title>Morning vs Evening Safari in Yala: How to Choose the Right Drive</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.wildyalasafari.com/blog/yala-wildlife-photography-guide</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/hero/slide-09.jpg</image:loc>
+      <image:title>Yala Wildlife Photography Guide: Camera Settings, Light and Ethics</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.wildyalasafari.com/blog/how-to-choose-a-private-safari-jeep</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/vehicles/hilux_front34.jpg</image:loc>
+      <image:title>How to Choose a Private Safari Jeep in Yala: Hilux vs Land Cruiser</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.wildyalasafari.com/blog/yala-national-park-block-guide</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://www.wildyalasafari.com/media/hero/slide-02.jpg</image:loc>
+      <image:title>Yala National Park Block Guide — Plus Nearby Parks Compared</image:title>
+    </image:image>
+  </url>
 </urlset>

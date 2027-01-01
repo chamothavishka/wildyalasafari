@@ -68,8 +68,8 @@ export default function Hero() {
     return new Promise((resolve) => {
       const img = new Image();
       img.decoding = 'async';
-      const baseSrc = HERO_SLIDES[idx].image;
-      const mobileSrc = baseSrc.replace(/\.jpg$/i, '-960.jpg');
+      const baseSrc = HERO_SLIDES[idx].image.replace(/\.jpg$/i, '.webp');
+      const mobileSrc = HERO_SLIDES[idx].image.replace(/\.jpg$/i, '-960.webp');
       img.sizes = '100vw';
       img.srcset = `${mobileSrc} 960w, ${baseSrc} 2048w`;
       img.src = baseSrc;
@@ -269,7 +269,7 @@ export default function Hero() {
                   ref={layer.initial && layer.idx === 0 ? firstImgRef : undefined}
                   className="hero__img"
                   src={slide.image}
-                  srcSet={`${slide.image.replace(/\.jpg$/i, '-960.jpg')} 960w, ${slide.image} 2048w`}
+                  srcSet={`${slide.image.replace(/\.jpg$/i, '-960.webp')} 960w, ${slide.image.replace(/\.jpg$/i, '.webp')} 2048w`}
                   sizes="100vw"
                   alt={
                     layer.idx === 0

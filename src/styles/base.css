@@ -15,7 +15,7 @@
   --line-2: rgba(255, 226, 190, 0.18);
   --text: #f5ede1;
   --muted: rgba(245, 237, 225, 0.7);
-  --dim: rgba(245, 237, 225, 0.5);
+  --dim: rgba(245, 237, 225, 0.68);
   --orange: #f68f2f;
   --orange-2: #ffb25c;
   --orange-deep: #d9681c;
@@ -568,8 +568,16 @@ fieldset {
 }
 
 .icon-btn--sm {
+  position: relative;
   width: 34px;
   height: 34px;
+}
+
+/* Expand touch target to ~46px without changing the visual button size */
+.icon-btn--sm::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 
 .link-btn {
@@ -803,6 +811,13 @@ textarea.field__input {
   outline-offset: 2px;
 }
 
+/* Expand label tap area slightly toward the 44px guideline (clicks still activate the label) */
+.chip-opt::after {
+  content: '';
+  position: absolute;
+  inset: -4px -3px;
+}
+
 /* checkbox */
 .check {
   display: inline-flex;
@@ -822,6 +837,7 @@ textarea.field__input {
 }
 
 .check__box {
+  position: relative;
   display: grid;
   place-items: center;
   width: 20px;
@@ -831,6 +847,12 @@ textarea.field__input {
   background: var(--surface);
   color: transparent;
   transition: all 0.25s var(--ease);
+}
+
+.check__box::after {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
 }
 
 .check input:checked + .check__box {

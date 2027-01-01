@@ -327,7 +327,7 @@ function bookReply() {
         ],
       },
     ],
-    actions: [link('Choose a safari', '#packages'), link('Open the inquiry page', './booking.html')],
+    actions: [link('Choose a safari', '/#packages'), link('Open the inquiry page', '/booking')],
     followUps: ['What details do you need?', 'Price for 7 guests', 'Contact the team'],
     topic: 'booking',
   });
@@ -335,7 +335,7 @@ function bookReply() {
 
 function formReply() {
   return plain('The booking form asks for:\n• Full name *\n• Email address *\n• Safari date *\n• Pickup location — your hotel or address *\n• WhatsApp / phone number (optional)\n• Arrival date in Sri Lanka (optional)\n• Special requests (optional)\n\n* required. Your safari, jeep and group size carry over from the package you chose.', {
-    actions: [link('Open the booking page', './booking.html')],
+    actions: [link('Open the booking page', '/booking')],
     followUps: ['How do I pay?', 'How do I book?'],
     topic: 'booking',
   });
@@ -349,7 +349,7 @@ function paymentReply(q) {
     });
   }
   return plain(`We operate an inquiry-only booking system — you are never asked to pay online.\n• Select your safari, jeep category, and number of guests to see your estimated jeep price.\n• Submit your inquiry on the booking page or message us via WhatsApp / email.\n• ${PRICING_NOTE}\n• Our Yala team will confirm availability and final arrangements directly with you.`, {
-    actions: [link('Open the inquiry page', './booking.html'), link('Ask on WhatsApp', whatsappLink('Hello Wild Yala Safari! I have a question about booking.'), true)],
+    actions: [link('Open the inquiry page', '/booking'), link('Ask on WhatsApp', whatsappLink('Hello Wild Yala Safari! I have a question about booking.'), true)],
     followUps: ['How do I book?', 'Price for 4 people', 'Contact the team'],
     topic: 'payment',
   });

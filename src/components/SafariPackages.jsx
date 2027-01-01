@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PACKAGES, PACKAGE_MAP } from '../data/content.js';
 import { calculatePrice, startingPrice, JEEPS, MAX_GROUP, MAX_PER_JEEP, PRICING_NOTE } from '../lib/pricing.js';
+import { trackPackageView, trackEvent } from '../lib/analytics.js';
 import { convertFromLKR, formatNumber, formatLKR, getCurrency } from '../lib/currency.js';
 import { saveSelection, bookingUrl, DEFAULT_SELECTION } from '../lib/bookingState.js';
 import { gsap, ScrollTrigger } from '../lib/gsap.js';
@@ -250,7 +251,7 @@ function PricingCalculator({ sel, setSel, price, onBook, viewerRef, booking }) {
           <CurrencySelector value={sel.currency} onChange={set('currency')} />
         </div>
 
-        <button type="button" className="btn btn--primary btn--glow btn--block btn--xl" onClick={onBook} disabled={booking}>
+        <button type="button" className="btn btn--primary btn--glow btn--block btn--xl" onClick={() => onBook('package_calculator')} disabled={booking}>
           <span className="btn__label">Book This Tour</span>
           <Icon name="arrowRight" size={20} className="btn__icon" />
         </button>
@@ -265,6 +266,8 @@ export default function SafariPackages({ onBookTransition }) {
   const [stickyVisible, setStickyVisible] = useState(false);
   const viewerRef = useRef(null);
   const sectionRef = useRef(null);
+  const selectedIdRef = useRef(sel.safariId);
+  selectedIdRef.current = sel.safariId;
   const price = calculatePrice(sel);
   const pkg = PACKAGE_MAP[sel.safariId];
   const cur = getCurrency(sel.currency);
@@ -279,6 +282,13 @@ export default function SafariPackages({ onBookTransition }) {
     const io1 = new IntersectionObserver(
       ([e]) => {
         inSection = e.isIntersecting;
+        if (e.isIntersecting) {
+          const currentId = selectedIdRef.current;
+          trackPackageView(
+            { id: currentId, name: PACKAGE_MAP[currentId]?.name || currentId, category: 'Jeep Safari Packages', price: startingPrice(currentId), currency: 'LKR' },
+            'safari_packages'
+          );
+        }
         update();
       },
       { rootMargin: '-30% 0px -30% 0px' }
@@ -295,8 +305,9 @@ export default function SafariPackages({ onBookTransition }) {
     };
   }, []);
 
-  const onBook = async () => {
+  const onBook = async (source = 'package_calculator') => {
     if (booking) return;
+    trackEvent('booking_button_click', { link_location: source, package_id: sel.safariId });
     setBooking(true);
     const payload = saveSelection(sel);
     const url = bookingUrl(payload);
@@ -327,7 +338,16 @@ export default function SafariPackages({ onBookTransition }) {
           <strong>{PRICING_NOTE}</strong> Both the Toyota Hilux and Toyota Land Cruiser have {MAX_PER_JEEP} seats (for adults and children 6–11) — exceeding {MAX_PER_JEEP} seated guests automatically adds an extra jeep at the same rate. Children aged 1–5 are free and not counted toward seats.
         </p>
 
-        <PackageTabs value={sel.safariId} onChange={(id) => setSel((s) => ({ ...s, safariId: id }))} />
+        <PackageTabs
+          value={sel.safariId}
+          onChange={(id) => {
+            setSel((s) => ({ ...s, safariId: id }));
+            trackPackageView(
+              { id, name: PACKAGE_MAP[id]?.name || id, category: 'Jeep Safari Packages', price: startingPrice(id), currency: 'LKR' },
+              'safari_packages'
+            );
+          }}
+        />
 
         <div className="pkg-panel" id="package-panel" role="tabpanel" aria-labelledby={`tab-${sel.safariId}`}>
           <PackageHero pkg={pkg} />
@@ -349,7 +369,7 @@ export default function SafariPackages({ onBookTransition }) {
             {cur.code} {formatNumber(convertFromLKR(price.totalLKR, sel.currency), sel.currency)}
           </strong>
         </button>
-        <button type="button" className="btn btn--primary" onClick={onBook} tabIndex={stickyVisible ? 0 : -1} disabled={booking}>
+        <button type="button" className="btn btn--primary" onClick={() => onBook('mobile_sticky_bar')} tabIndex={stickyVisible ? 0 : -1} disabled={booking}>
           <span className="btn__label">Book</span>
           <Icon name="arrowRight" size={16} className="btn__icon" />
         </button>

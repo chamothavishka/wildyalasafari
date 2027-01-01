@@ -57,9 +57,10 @@ export function loadConfig(env = process.env) {
       writeReviewUrl: env.GOOGLE_REVIEW_URL || '',
     },
     analytics: {
-      ga4Id: /^G-[A-Z0-9]+$/i.test(String(env.GA_MEASUREMENT_ID || env.VITE_GA4_MEASUREMENT_ID || '').trim())
-        ? String(env.GA_MEASUREMENT_ID || env.VITE_GA4_MEASUREMENT_ID).trim()
-        : '',
+      ga4Id: (() => {
+        const raw = String(env.VITE_GA_MEASUREMENT_ID || env.GA_MEASUREMENT_ID || env.VITE_GA4_MEASUREMENT_ID || '').trim();
+        return /^G-[A-Z0-9]+$/i.test(raw) ? raw : '';
+      })(),
     },
     canonicalHost: String(env.CANONICAL_HOST || 'www.wildyalasafari.com').trim().toLowerCase(),
   };

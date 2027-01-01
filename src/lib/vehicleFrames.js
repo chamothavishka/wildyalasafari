@@ -2,8 +2,8 @@ import { isLowPower } from './env.js';
 
 /**
  * Configuration for the real WILD YALA SAFARI 360-degree vehicle turntable sequences.
- * All frames are served from public/media/vehicles/ as browser-cached static JPEGs
- * exported directly from the user's prepared vehicle renders.
+ * All frames are served from /media/vehicles/ as lightweight browser-cached WebP images
+ * generated alongside the user's original vehicle render JPEGs (originals preserved untouched).
  *
  * Orientation convention (verified against both sequences):
  * - Frame index 0 (001.jpg) = Dead front (0 deg).
@@ -15,7 +15,7 @@ import { isLowPower } from './env.js';
 export const VEHICLE_SEQUENCES = {
   hilux: {
     id: 'hilux',
-    basePath: './media/vehicles/hilux/',
+    basePath: '/media/vehicles/hilux/',
     count: 120,
     // 015.jpg — signature front-left 3/4 showroom angle
     startIndex: 14,
@@ -27,7 +27,7 @@ export const VEHICLE_SEQUENCES = {
   },
   cruiser: {
     id: 'cruiser',
-    basePath: './media/vehicles/cruiser/',
+    basePath: '/media/vehicles/cruiser/',
     count: 117,
     // 009.jpg (original ezgif-frame-148.jpg) — matching front-left 3/4 showroom angle
     startIndex: 8,
@@ -41,7 +41,7 @@ export const VEHICLE_SEQUENCES = {
 
 function frameUrl(cfg, index) {
   const n = String(index + 1).padStart(3, '0');
-  return `${cfg.basePath}${n}.jpg`;
+  return `${cfg.basePath}${n}.webp`;
 }
 
 /** Wrap any real number cleanly into [0, count). */

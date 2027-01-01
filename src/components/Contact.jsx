@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CONTACT, CONTACT_COPY, BRAND, whatsappLink, mailtoLink } from '../data/content.js';
 import { scrollToSection } from '../lib/gsap.js';
 import { sendInquiry } from '../lib/api.js';
+import { trackEnquirySubmit, trackChannelClick } from '../lib/analytics.js';
 import { SectionTag, Heading, Field, Button } from './ui.jsx';
 import Icon from './Icon.jsx';
 
@@ -50,6 +51,8 @@ export default function Contact() {
   const send = (via) => (e) => {
     e.preventDefault();
     if (!validate()) return;
+    trackEnquirySubmit({ method: via, formLocation: 'home_contact' });
+    trackChannelClick(via === 'whatsapp' ? 'whatsapp' : 'email', 'contact_form');
     // Keep a copy for the team; WhatsApp / e-mail still opens even if this fails.
     sendInquiry({ source: 'contact', via, name: form.name.trim(), email: form.email.trim(), interest: form.interest, message: form.message.trim() }).catch(() => {});
     if (via === 'whatsapp') window.open(whatsappLink(message()), '_blank', 'noopener');

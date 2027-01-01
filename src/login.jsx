@@ -25,7 +25,7 @@ function SignedIn({ title, email }) {
       </span>
       <h2>{title}</h2>
       <p>You are signed in as {email}.</p>
-      <a className="btn btn--primary btn--block" href="./index.html#packages">
+      <a className="btn btn--primary btn--block" href="/#packages">
         <span className="btn__label">Explore Safaris</span>
         <Icon name="arrowRight" size={18} className="btn__icon" />
       </a>
@@ -324,10 +324,10 @@ function LoginApp() {
           <p className="auth__coords">6.37° N · 81.52° E</p>
         </div>
       </div>
-      <a className="auth__logo" href="./index.html" aria-label="Wild Yala Safari — back to home">
+      <a className="auth__logo" href="/" aria-label="Wild Yala Safari — back to home">
         <img src="./brand/logo-480.webp" alt="Wild Yala Safari" width="96" height="83" />
       </a>
-      <a className="auth__home" href="./index.html">
+      <a className="auth__home" href="/">
         <Icon name="arrowLeft" size={16} /> Back to website
       </a>
       <section className="auth__card glass" aria-labelledby="auth-title">

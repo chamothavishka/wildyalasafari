@@ -88,5 +88,5 @@ export function loadSelection() {
 }
 
 export function bookingUrl(sel) {
-  return `./booking.html?s=${encodeURIComponent(encodeSelection(sel))}`;
+  return `/booking?s=${encodeURIComponent(encodeSelection(sel))}`;
 }

@@ -91,7 +91,7 @@ test('configuration validation: production refuses to start without the essentia
   assert.ok(prod.warnings.some((w) => /PayHere is not configured/.test(w)));
   assert.ok(prod.warnings.some((w) => /E-mail is not configured/.test(w)));
 
-  const good = validateConfig(loadConfig({ NODE_ENV: 'production', MONGODB_URI: 'mongodb://x/y', JWT_SECRET: 'a'.repeat(40), SITE_URL: 'https://example.com', PAYHERE_MERCHANT_ID: '1', PAYHERE_MERCHANT_SECRET: 's', PAYHERE_MODE: 'live', EMAIL_HOST: 'h', EMAIL_FROM: 'f@x.co' }));
+  const good = validateConfig(loadConfig({ NODE_ENV: 'production', MONGODB_URI: 'mongodb://x/y', JWT_SECRET: 'a'.repeat(40), SITE_URL: 'https://example.com', PAYHERE_MERCHANT_ID: '1', PAYHERE_MERCHANT_SECRET: 's', PAYHERE_MODE: 'live', EMAIL_HOST: 'h', EMAIL_FROM: 'f@x.co', GOOGLE_PLACES_API_KEY: 'k', GOOGLE_PLACE_ID: 'p' }));
   assert.deepEqual(good.fatal, []);
   assert.deepEqual(good.warnings, []);
   const sandboxProd = validateConfig(loadConfig({ NODE_ENV: 'production', MONGODB_URI: 'm', JWT_SECRET: 'a'.repeat(40), SITE_URL: 'https://example.com', PAYHERE_MERCHANT_ID: '1', PAYHERE_MERCHANT_SECRET: 's', EMAIL_HOST: 'h', EMAIL_FROM: 'f' }));

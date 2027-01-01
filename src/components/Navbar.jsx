@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BRAND, NAV_LINKS } from '../data/content.js';
 import { scrollToSection } from '../lib/gsap.js';
+import { trackEvent } from '../lib/analytics.js';
 import Icon from './Icon.jsx';
 import { fetchMe, signOut } from '../lib/api.js';
 
@@ -36,6 +37,7 @@ export default function Navbar({ mode = 'home', onBook }) {
   const [active, setActive] = useState('home');
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuOpenRef = useRef(false);
   const { user, logout } = useAccount();
 
   const menuWrapRef = useRef(null);
@@ -51,6 +53,7 @@ export default function Navbar({ mode = 'home', onBook }) {
 
   const closeMenu = useCallback(() => {
     cancelScheduledClose();
+    menuOpenRef.current = false;
     setMenuOpen(false);
   }, [cancelScheduledClose]);
 
@@ -67,7 +70,7 @@ export default function Navbar({ mode = 'home', onBook }) {
   // Active section tracking on home page
   useEffect(() => {
     if (mode !== 'home') return undefined;
-    const sections = NAV_LINKS.map((l) => document.getElementById(l.id)).filter(Boolean);
+    const sections = NAV_LINKS.filter((l) => !l.href).map((l) => document.getElementById(l.id)).filter(Boolean);
     const onScroll = () => {
       const mid = window.innerHeight * 0.38;
       let current = 'home';
@@ -111,8 +114,9 @@ export default function Navbar({ mode = 'home', onBook }) {
   const onMenuPointerEnter = (e) => {
     if (e.pointerType !== 'mouse') return;
     cancelScheduledClose();
-    if (!menuOpen) {
+    if (!menuOpenRef.current) {
       hoverOpenedAtRef.current = performance.now();
+      menuOpenRef.current = true;
       setMenuOpen(true);
     }
   };
@@ -121,6 +125,7 @@ export default function Navbar({ mode = 'home', onBook }) {
     if (e.pointerType !== 'mouse') return;
     cancelScheduledClose();
     closeTimerRef.current = setTimeout(() => {
+      menuOpenRef.current = false;
       setMenuOpen(false);
     }, 180);
   };
@@ -128,16 +133,20 @@ export default function Navbar({ mode = 'home', onBook }) {
   // Click/tap toggle (ignores an immediate click right after mouse-hover already opened it)
   const onMenuClick = () => {
     cancelScheduledClose();
-    if (menuOpen && performance.now() - hoverOpenedAtRef.current < 360) {
+    if (menuOpenRef.current && performance.now() - hoverOpenedAtRef.current < 360) {
       return;
     }
-    setMenuOpen((open) => !open);
+    menuOpenRef.current = !menuOpenRef.current;
+    setMenuOpen(menuOpenRef.current);
   };
 
-  const href = (id) => (mode === 'home' ? `#${id === 'home' ? '' : id}` : `./index.html${id === 'home' ? '' : `#${id}`}`);
+  const href = (id) => (mode === 'home' ? `#${id === 'home' ? '' : id}` : `/${id === 'home' ? '' : `#${id}`}`);
+  const itemHref = (l) => l.href || href(l.id);
 
-  const go = (e, id) => {
-    if (mode !== 'home') {
+  const go = (e, target) => {
+    const id = typeof target === 'string' ? target : target.id;
+    const pageHref = typeof target === 'object' ? target.href : null;
+    if (pageHref || mode !== 'home') {
       closeMenu();
       return;
     }
@@ -157,6 +166,7 @@ export default function Navbar({ mode = 'home', onBook }) {
   };
 
   const book = (e) => {
+    trackEvent('booking_button_click', { link_location: 'nav_menu' });
     closeMenu();
     if (onBook) {
       e.preventDefault();
@@ -213,14 +223,14 @@ export default function Navbar({ mode = 'home', onBook }) {
               <nav aria-label="Primary">
                 <ol className="nav__drop-list">
                   {NAV_LINKS.map((l, idx) => {
-                    const isActive = active === l.id && mode === 'home';
+                    const isActive = !l.href && active === l.id && mode === 'home';
                     return (
                       <li key={l.id} className="nav__drop-item" style={{ '--i': idx }}>
                         <a
                           role="menuitem"
-                          href={href(l.id)}
+                          href={itemHref(l)}
                           tabIndex={menuOpen ? 0 : -1}
-                          onClick={(e) => go(e, l.id)}
+                          onClick={(e) => go(e, l)}
                           className={isActive ? 'is-active' : ''}
                           aria-current={isActive ? 'page' : undefined}
                         >
@@ -257,7 +267,7 @@ export default function Navbar({ mode = 'home', onBook }) {
                         </button>
                       </div>
                     ) : (
-                      <a role="menuitem" href="./login.html" tabIndex={menuOpen ? 0 : -1} onClick={closeMenu}>
+                      <a role="menuitem" href="/login" tabIndex={menuOpen ? 0 : -1} onClick={closeMenu}>
                         <span className="nav__drop-num">{String(NAV_LINKS.length + 1).padStart(2, '0')}</span>
                         <span className="nav__drop-label">Login</span>
                         <Icon name="login" size={14} className="nav__drop-arrow" />

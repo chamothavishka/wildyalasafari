@@ -6,11 +6,11 @@ import SocialLinks from './SocialLinks.jsx';
 
 export default function Footer({ mode = 'home' }) {
   const home = mode === 'home';
-  const href = (id) => (home ? `#${id === 'home' ? '' : id}` : `./index.html${id === 'home' ? '' : `#${id}`}`);
-  const go = (id) => (e) => {
-    if (!home) return;
+  const href = (l) => (l.href ? l.href : home ? `#${l.id === 'home' ? '' : l.id}` : `/${l.id === 'home' ? '' : `#${l.id}`}`);
+  const go = (l) => (e) => {
+    if (l.href || !home) return;
     e.preventDefault();
-    scrollToSection(id);
+    scrollToSection(l.id);
   };
   const toTop = () => {
     if (window.__smoothScrollStop) window.__smoothScrollStop();
@@ -33,13 +33,13 @@ export default function Footer({ mode = 'home' }) {
             <ul className="footer__links">
               {NAV_LINKS.map((l) => (
                 <li key={l.id}>
-                  <a href={href(l.id)} onClick={go(l.id)}>
+                  <a href={href(l)} onClick={go(l)}>
                     {l.label}
                   </a>
                 </li>
               ))}
               <li>
-                <a href="./login.html">Login</a>
+                <a href="/login">Login</a>
               </li>
             </ul>
           </nav>
@@ -49,7 +49,7 @@ export default function Footer({ mode = 'home' }) {
             <ul className="footer__links footer__links--safaris">
               {PACKAGES.map((p) => (
                 <li key={p.id}>
-                  <a href={href('packages')} onClick={go('packages')}>
+                  <a href={href({ id: 'packages' })} onClick={go({ id: 'packages' })}>
                     {p.name}
                     <small>{p.time}</small>
                   </a>

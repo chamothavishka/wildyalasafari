@@ -60,6 +60,7 @@ export const NAV_LINKS = [
   { id: 'explore-yala', label: 'Explore Yala' },
   { id: 'gallery', label: 'Gallery' },
   { id: 'reviews', label: 'Reviews' },
+  { id: 'blog', label: 'Yala Safari Blog', href: '/blog' },
   { id: 'contact', label: 'Contact' },
 ];
 

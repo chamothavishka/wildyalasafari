@@ -373,7 +373,11 @@ function PhotoLightbox({ photos, index, onClose, onNav }) {
               ref={imgRef}
               key={item.id}
               src={item.src}
+              srcSet={/\.jpe?g$/i.test(item.src) ? item.src.replace(/\.jpe?g$/i, '.webp') : undefined}
               alt={item.description}
+              width={item.width || 1200}
+              height={item.height || 800}
+              decoding="async"
               style={{ objectFit: 'contain' }}
             />
             <figcaption>
@@ -535,6 +539,7 @@ function WildInMotion({ videos, modalVideoIdx, onOpenCinema }) {
                 className="wmotion__video"
                 src={active.src}
                 poster={active.poster}
+                preload="metadata"
                 muted={muted}
                 playsInline
                 controls={false}
@@ -719,6 +724,7 @@ function VideoCinemaModal({ videos, index, onClose, onNav }) {
               className={`lightbox__video ${item.orientation === 'portrait' ? 'lightbox__video--portrait' : ''}`}
               src={item.src}
               poster={item.poster}
+              preload="metadata"
               controls
               autoPlay
               muted

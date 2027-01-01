@@ -49,7 +49,7 @@ test('SUCCESS: verified notification -> PAID + CONFIRMED + exactly one confirmat
   assert.equal(ctx.mails.length, 1);
   const mail = ctx.mails[0];
   assert.equal(mail.to, 'jane@example.com');
-  for (const needle of [ref, 'Jane', 'Morning Safari', 'Toyota Hilux', '320000000777', 'PAID', 'CONFIRMED', 'Elephant Hotel, Tissamaharama', '2 adults', '1 child', 'USD 175.00', 'LKR 52,500']) {
+  for (const needle of [ref, 'Jane', 'Morning Safari', 'Toyota Hilux', '320000000777', 'PAID', 'CONFIRMED', 'Elephant Hotel, Tissamaharama', '2 adults', '1 child', 'USD 56.67', 'LKR 17,000']) {
     assert.ok(mail.html.includes(needle) || mail.text.includes(needle), `e-mail should contain "${needle}"`);
   }
   assert.match(mail.subject, new RegExp(ref));
@@ -178,9 +178,9 @@ test('FORGED / tampered notifications are rejected and change nothing', async ()
   assert.equal(ctx.mails.length, 0);
 });
 
-test('amounts are compared numerically (12000 equals 12000.00)', async () => {
-  const { ref } = await fresh({ billingCurrency: 'LKR', safariId: 'evening', adults: 1, children: 0 }); // 32,000 LKR
-  const res = await postNotify(ctx, notifyBody(ctx.cfg, { orderId: ref, amount: '32000', currency: 'LKR' }));
+test('amounts are compared numerically (17000 equals 17000.00)', async () => {
+  const { ref } = await fresh({ billingCurrency: 'LKR', safariId: 'evening', adults: 1, children: 0 }); // 17,000 LKR per Hilux jeep
+  const res = await postNotify(ctx, notifyBody(ctx.cfg, { orderId: ref, amount: '17000', currency: 'LKR' }));
   assert.equal(res.status, 200);
   assert.equal((await load(ref)).paymentStatus, 'PAID');
 });

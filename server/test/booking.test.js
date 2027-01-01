@@ -24,16 +24,17 @@ test('creates a PENDING booking, priced by the server, with a correctly signed P
   assert.equal(res.status, 201);
   assert.match(ref, /^WYS-[0-9A-Z]{10}$/);
 
-  const expectedLKR = calculatePrice({ safariId: 'morning', jeepId: 'hilux', adults: 2, children: 1, infants: 0 }).totalLKR; // 52,500
-  assert.equal(expectedLKR, 52500);
-  assert.equal(res.body.total.totalLKR, 52500);
-  assert.equal(res.body.total.amount, '175.00'); // 52,500 LKR at the site's 1 USD = 300 LKR
+  // Per-jeep tariff (src/lib/pricing.js): 2 adults + 1 child (6–11) = 3 seated guests -> 1 Hilux jeep = LKR 17,000.
+  const expectedLKR = calculatePrice({ safariId: 'morning', jeepId: 'hilux', adults: 2, children: 1, infants: 0 }).totalLKR; // 17,000
+  assert.equal(expectedLKR, 17000);
+  assert.equal(res.body.total.totalLKR, 17000);
+  assert.equal(res.body.total.amount, '56.67'); // 17,000 LKR at the site's 1 USD = 300 LKR
 
   const b = await Booking.findOne({ bookingRef: ref });
   assert.equal(b.paymentStatus, 'PENDING');
   assert.equal(b.bookingStatus, 'PENDING');
-  assert.equal(b.pricing.totalLKR, 52500);
-  assert.equal(b.billing.amountFixed, '175.00');
+  assert.equal(b.pricing.totalLKR, 17000);
+  assert.equal(b.billing.amountFixed, '56.67');
   assert.equal(b.customer.email, 'jane@example.com');
   assert.equal(b.jeeps, 1);
   assert.equal(b.payment.orderId, ref);
@@ -44,7 +45,7 @@ test('creates a PENDING booking, priced by the server, with a correctly signed P
   const f = checkout.fields;
   assert.equal(f.merchant_id, ctx.cfg.payhere.merchantId);
   assert.equal(f.order_id, ref);
-  assert.equal(f.amount, '175.00');
+  assert.equal(f.amount, '56.67');
   assert.equal(f.currency, 'USD');
   assert.equal(f.hash, md5U(`${f.merchant_id}${f.order_id}${f.amount}${f.currency}${md5U(ctx.cfg.payhere.merchantSecret)}`));
   assert.equal(f.notify_url, 'http://localhost:4000/api/payments/payhere/notify');
@@ -56,7 +57,7 @@ test('LKR billing is charged in LKR', async () => {
   const { res } = await createViaApi(ctx, { billingCurrency: 'LKR', safariId: 'fullday', jeepId: 'cruiser', adults: 1, children: 0 });
   assert.equal(res.status, 201);
   assert.equal(res.body.checkout.fields.currency, 'LKR');
-  assert.equal(res.body.checkout.fields.amount, '62000.00');
+  assert.equal(res.body.checkout.fields.amount, '55000.00'); // Full-Day Land Cruiser per-jeep rate
 });
 
 test('more than 6 guests automatically need a second jeep and are priced that way', async () => {
@@ -64,20 +65,20 @@ test('more than 6 guests automatically need a second jeep and are priced that wa
   assert.equal(res.status, 201);
   const b = await Booking.findOne({ bookingRef: ref });
   assert.equal(b.jeeps, 2);
-  assert.equal(b.pricing.totalLKR, 2 * 37000 + 6 * 13000);
+  assert.equal(b.pricing.totalLKR, 2 * 25000); // 2 × LKR 25,000 Evening Cruiser per-jeep rate
 });
 
 test('the browser cannot choose a price: extra price fields are ignored and a stale expected total is refused', async () => {
   const sneaky = await ctx.api.post('/api/bookings').send(validBooking({ totalLKR: 1, amount: '0.01', price: 1, jeeps: 9 }));
   assert.equal(sneaky.status, 201);
-  assert.equal(sneaky.body.total.totalLKR, 52500);
-  assert.equal(sneaky.body.checkout.fields.amount, '175.00');
+  assert.equal(sneaky.body.total.totalLKR, 17000);
+  assert.equal(sneaky.body.checkout.fields.amount, '56.67');
 
   const stale = await ctx.api.post('/api/bookings').send(validBooking({ expectedTotalLKR: 1000 }));
   assert.equal(stale.status, 409);
   assert.equal(stale.body.code, 'PRICE_MISMATCH');
 
-  const ok = await ctx.api.post('/api/bookings').send(validBooking({ expectedTotalLKR: 52500 }));
+  const ok = await ctx.api.post('/api/bookings').send(validBooking({ expectedTotalLKR: 17000 }));
   assert.equal(ok.status, 201);
 });
 
@@ -97,8 +98,8 @@ test('validation rejects bad input with a clear message', async () => {
     [{ jeepId: 'bus' }, null],
     [{ adults: 0 }, null],
     [{ adults: 1.5 }, null],
-    [{ adults: 31 }, null],
-    [{ adults: 20, children: 15 }, /more than 30/i],
+    [{ adults: 61 }, null],
+    [{ adults: 20, children: 45 }, /more than 60/i],
     [{ billingCurrency: 'EUR' }, null],
   ];
   for (const [over, re] of cases) {

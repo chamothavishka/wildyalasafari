@@ -84,7 +84,7 @@ export default function BookingSummary({ sel, price, fromUser, date }) {
         <span>{PRICING_NOTE}</span>
       </p>
 
-      <a className="summary__edit" href="./index.html#packages">
+      <a className="summary__edit" href="/#packages">
         <Icon name="arrowLeft" size={15} /> View all Safari Packages
       </a>
     </aside>

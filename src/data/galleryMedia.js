@@ -29,8 +29,8 @@ export const GALLERY_PHOTOS = [
     id: 'twin-leopards-trail',
     src: './media/moment-approach.webp',
     thumb: './media/moment-approach-sm.webp',
-    width: 1600,
-    height: 1067,
+    width: 1280,
+    height: 965,
     alt: 'Two wild Sri Lankan leopards walking together across a dirt safari track in Yala National Park',
     title: 'Two Shadows on the Trail',
     description:
@@ -78,7 +78,7 @@ export const GALLERY_PHOTOS = [
     src: './media/moment-chase.webp',
     thumb: './media/moment-chase-sm.webp',
     width: 1600,
-    height: 1067,
+    height: 720,
     alt: 'Private 4x4 Toyota Land Cruiser safari jeep driving along wilderness trails in Yala National Park, Sri Lanka',
     title: 'Deep into the Wilderness',
     description:
@@ -125,8 +125,8 @@ export const GALLERY_PHOTOS = [
     id: 'smiles-on-the-track',
     src: './media/moment-golden.webp',
     thumb: './media/moment-golden-sm.webp',
-    width: 1200,
-    height: 1600,
+    width: 1536,
+    height: 2048,
     alt: 'Guests enjoying front-row wildlife viewing from an open-air Yala safari jeep with a local tracker',
     title: 'Front-Row to the Wild',
     description:
@@ -142,7 +142,7 @@ export const GALLERY_PHOTOS = [
     src: './media/moment-roar.webp',
     thumb: './media/moment-roar-sm.webp',
     width: 1600,
-    height: 1067,
+    height: 1200,
     alt: 'Travellers sharing safari stories under warm lantern light after a sunset drive in Yala, Sri Lanka',
     title: 'After the Sunset Drive',
     description:
